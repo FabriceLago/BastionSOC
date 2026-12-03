@@ -49,6 +49,7 @@ export const CourseView: React.FC<CourseViewProps> = ({
   };
 
   const passedNow = lastScore !== null && lastScore >= module.passScorePercent;
+  const modNum = String(module.number).padStart(2, '0');
 
   return (
     <div className="space-y-8 max-w-5xl mx-auto">
@@ -64,7 +65,7 @@ export const CourseView: React.FC<CourseViewProps> = ({
             Retour au parcours SOC
           </button>
           <div className="text-xs text-slate-400">
-            Module 0{module.number} · {module.phase} · {module.durationMinutes} min · Seuil de réussite {module.passScorePercent}%
+            Module {modNum} · {module.phase} · {module.durationMinutes} min · Seuil de réussite {module.passScorePercent}%
           </div>
           <h1 className="text-2xl sm:text-3xl font-bold text-slate-50 mt-1">
             {module.title}
@@ -87,7 +88,7 @@ export const CourseView: React.FC<CourseViewProps> = ({
       </div>
 
       {/* Mentor Briefing */}
-      <MentorBriefing title={`Briefing Module 0${module.number}`} message={module.mentorIntro} />
+      <MentorBriefing title={`Briefing Module ${modNum}`} message={module.mentorIntro} />
 
       {/* Intuitive Structured Course Sections */}
       <div className="space-y-6">
@@ -170,7 +171,7 @@ export const CourseView: React.FC<CourseViewProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-800">
           <div>
             <h2 className="text-xl font-bold text-slate-50">
-              Contrôle théorique obligatoire (Débloque le Labo 0{module.number})
+              Contrôle théorique obligatoire (Débloque le Labo {modNum})
             </h2>
             <p className="text-sm text-slate-400 mt-1">
               Score minimum requis : <span className="font-mono text-slate-200">{module.passScorePercent}%</span>.
@@ -295,7 +296,7 @@ export const CourseView: React.FC<CourseViewProps> = ({
                   onClick={onGoToLab}
                   className="px-4 py-2.5 text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
                 >
-                  Démarrer le Labo 0{module.number}
+                  Démarrer le Labo {modNum}
                   <ArrowRight className="w-4 h-4" />
                 </button>
               ) : (

@@ -6,7 +6,9 @@ export type LabType =
   | 'siem'
   | 'edr'
   | 'incident_response'
-  | 'cloud_audit';
+  | 'cloud_audit'
+  | 'pcap'
+  | 'threat_intel';
 
 export interface CourseSection {
   id: string;
@@ -30,12 +32,6 @@ export interface QuizQuestion {
   options: string[];
   correctIndex: number;
   explanation: string;
-}
-
-export interface TerminalCommandSpec {
-  pattern: string;
-  output: string;
-  marksDiscovery?: string;
 }
 
 export interface TerminalLabConfig {
@@ -244,13 +240,70 @@ export interface CloudAuditLabConfig {
   }>;
 }
 
+export interface PcapPacket {
+  no: number;
+  time: string;
+  src: string;
+  dst: string;
+  protocol: 'TCP' | 'DNS' | 'HTTP' | 'TLS' | 'ICMP';
+  length: number;
+  info: string;
+  layers: string[];
+  payloadAscii: string;
+  streamId?: string;
+  suspicious?: boolean;
+}
+
+export interface PcapLabConfig {
+  type: 'pcap';
+  captureFile: string;
+  scenarioBrief: string;
+  objectives: string[];
+  packets: PcapPacket[];
+  tcpStreams: Record<string, { title: string; content: string }>;
+  questions: Array<{
+    id: string;
+    label: string;
+    placeholder: string;
+    acceptedAnswers: string[];
+    hint: string;
+  }>;
+}
+
+export interface ThreatIntelArtifact {
+  indicator: string;
+  kind: 'hash' | 'ip' | 'domain';
+  verdict: 'MALVEILLANT' | 'SUSPECT' | 'PROPRE';
+  sourceSummary: string;
+  details: Array<{ label: string; value: string }>;
+  pivots: string[];
+}
+
+export interface ThreatIntelLabConfig {
+  type: 'threat_intel';
+  caseId: string;
+  initialIndicator: string;
+  scenarioBrief: string;
+  objectives: string[];
+  artifacts: Record<string, ThreatIntelArtifact>;
+  questions: Array<{
+    id: string;
+    label: string;
+    placeholder: string;
+    acceptedAnswers: string[];
+    hint: string;
+  }>;
+}
+
 export type LabConfig =
   | TerminalLabConfig
   | PhishingLabConfig
   | SiemLabConfig
   | EdrLabConfig
   | IncidentResponseLabConfig
-  | CloudAuditLabConfig;
+  | CloudAuditLabConfig
+  | PcapLabConfig
+  | ThreatIntelLabConfig;
 
 export interface SocModule {
   id: string;
@@ -294,6 +347,62 @@ export interface CertificationTrack {
   questions: CertQuestion[];
 }
 
+export interface NightShiftAlert {
+  id: string;
+  ticketCode: string;
+  arrivalOffsetSec: number;
+  slaMinutes: number;
+  severity: 'MEDIUM' | 'HIGH' | 'CRITICAL';
+  title: string;
+  sourceTool: 'SIEM' | 'EDR' | 'SEG Email' | 'CloudTrail' | 'Entra ID';
+  hostOrAccount: string;
+  srcIp: string;
+  rawEvidence: string;
+  contextNote: string;
+  correctAction: 'escalate_l2' | 'close_bp' | 'close_fp';
+  explanation: string;
+}
+
+export interface DetectionChallenge {
+  id: string;
+  language: 'KQL' | 'SPL' | 'Sigma';
+  title: string;
+  mitreId: string;
+  difficulty: 'SOC L1' | 'SOC L2';
+  brief: string;
+  starterCode: string;
+  solutionExample: string;
+  sampleLogs: Array<{
+    id: string;
+    isAttack: boolean;
+    summary: string;
+    fields: Record<string, string>;
+  }>;
+  requiredTokens: string[];
+  forbiddenTokens?: string[];
+  mentorFeedbackSuccess: string;
+}
+
+export interface InterviewQuestion {
+  id: string;
+  roleLevel: 'SOC L1' | 'SOC L2';
+  category: string;
+  timeLimitSec: number;
+  question: string;
+  followUpTrap: string;
+  options: string[];
+  correctIndex: number;
+  recruiterRubric: string;
+}
+
+export interface FlashcardItem {
+  id: string;
+  deck: 'Windows Event IDs' | 'Ports & Réseau' | 'MITRE ATT&CK' | 'Cloud AWS / Azure / GCP';
+  front: string;
+  back: string;
+  mnemonic: string;
+}
+
 export interface ModuleProgress {
   coursePassed: boolean;
   bestQuizScore: number;
@@ -309,9 +418,21 @@ export interface CertAttemptRecord {
   passed: boolean;
   correctCount: number;
   totalCount: number;
+  missedQuestionIds?: string[];
+}
+
+export interface OpsProgress {
+  bestShiftScore: number | null;
+  shiftsCompleted: number;
+  passedDetectionIds: string[];
+  bestInterviewScore: number | null;
+  interviewsCompleted: number;
+  masteredFlashcardIds: string[];
+  missedCertQuestionIds: string[];
 }
 
 export interface TraineeProgress {
   modules: Record<string, ModuleProgress>;
   certAttempts: CertAttemptRecord[];
+  ops?: OpsProgress;
 }

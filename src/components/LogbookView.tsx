@@ -1,24 +1,29 @@
 import React, { useState } from 'react';
 import { CheckCircle2, Lock, RotateCcw, Award } from 'lucide-react';
-import { SocModule, CertificationTrack, TraineeProgress } from '../types/soc';
+import { SocModule, CertificationTrack, TraineeProgress, OpsProgress } from '../types/soc';
+import { DETECTION_CHALLENGES, FLASHCARD_DECK } from '../data/socOpsData';
 import { MentorBriefing } from './MentorBriefing';
 
 interface LogbookViewProps {
   modules: SocModule[];
   certifications: CertificationTrack[];
   progress: TraineeProgress;
+  opsProgress: OpsProgress;
   unlockedCount: number;
   onResetProgress: () => void;
   onOpenCertifications: () => void;
+  onOpenTerrain: () => void;
 }
 
 export const LogbookView: React.FC<LogbookViewProps> = ({
   modules,
   certifications,
   progress,
+  opsProgress,
   unlockedCount,
   onResetProgress,
-  onOpenCertifications
+  onOpenCertifications,
+  onOpenTerrain
 }) => {
   const [confirmReset, setConfirmReset] = useState(false);
 
@@ -30,8 +35,10 @@ export const LogbookView: React.FC<LogbookViewProps> = ({
   );
 
   const currentRank =
-    completedModules.length >= 8
-      ? 'Analyste SOC L2 Validé'
+    completedModules.length >= 11
+      ? 'Analyste SOC L2 Expert Validé'
+      : completedModules.length >= 8
+      ? 'Analyste SOC L2 Confirmé'
       : completedModules.length >= 5
       ? 'Analyste SOC L1 Opérationnel'
       : completedModules.length >= 2
@@ -103,11 +110,42 @@ export const LogbookView: React.FC<LogbookViewProps> = ({
         </div>
 
         <div className="bg-[#111827] border border-slate-800 rounded-xl p-5">
-          <div className="text-xs text-slate-400">Tentatives d’examens blancs</div>
+          <div className="text-xs text-slate-400">Règles KQL / SPL / Sigma validées</div>
           <div className="text-2xl font-bold font-mono tabular-nums text-slate-100 mt-1">
-            {progress.certAttempts.length}
+            {opsProgress.passedDetectionIds.length} / {DETECTION_CHALLENGES.length}
           </div>
         </div>
+      </div>
+
+      {/* Terrain SOC Operational Readiness Strip */}
+      <div className="bg-[#111827] border border-slate-800 rounded-xl p-5 flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center gap-x-8 gap-y-2 text-xs">
+          <div>
+            <span className="text-slate-400">Meilleur score Garde de Nuit : </span>
+            <strong className="font-mono text-slate-100 tabular-nums">
+              {opsProgress.bestShiftScore !== null ? `${opsProgress.bestShiftScore}%` : 'Non évalué'}
+            </strong>
+          </div>
+          <div>
+            <span className="text-slate-400">Entretien Technique SOC : </span>
+            <strong className="font-mono text-slate-100 tabular-nums">
+              {opsProgress.bestInterviewScore !== null ? `${opsProgress.bestInterviewScore}%` : 'Non évalué'}
+            </strong>
+          </div>
+          <div>
+            <span className="text-slate-400">Flashcards maîtrisées : </span>
+            <strong className="font-mono text-slate-100 tabular-nums">
+              {opsProgress.masteredFlashcardIds.length} / {FLASHCARD_DECK.length + opsProgress.missedCertQuestionIds.length}
+            </strong>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={onOpenTerrain}
+          className="text-xs font-semibold text-sky-400 hover:text-sky-300 transition-colors whitespace-nowrap"
+        >
+          Ouvrir Terrain SOC
+        </button>
       </div>
 
       <MentorBriefing
@@ -117,13 +155,13 @@ export const LogbookView: React.FC<LogbookViewProps> = ({
             ? 'Aucun module validé pour le moment. Commencez par le Module 01 sur les fondations réseau et validez votre premier contrôle théorique.'
             : completedModules.length < 5
             ? `Vous progressez vers la qualification SOC L1 (${completedModules.length} module(s) validé(s)). Maintenez votre rigueur : ne négligez ni les en-têtes SMTP ni le filtrage SIEM.`
-            : completedModules.length < 8
-            ? `Qualification SOC L1 atteinte. Vous travaillez désormais sur les compétences SOC L2 (MITRE ATT&CK, Ransomware PICERL et Sécurité Cloud).`
-            : 'Parcours SOC L1 et L2 intégralement validé. Votre profil est prêt pour le terrain et les examens de certification officiels.'
+            : completedModules.length < 11
+            ? `Qualification SOC L1 atteinte. Poursuivez sur les modules SOC L2 (MITRE ATT&CK, Ransomware, CloudTrail, PCAP Wireshark, Sentinel Entra ID et Threat Intel) et entraînez vos réflexes sur Terrain SOC.`
+            : 'Parcours complet SOC L1 et L2 Avancé intégralement validé. Votre profil est prêt pour le terrain, les entretiens techniques et les certifications officielles.'
         }
       />
 
-      {/* Competency Matrix (Only showing unlocked modules + locked counter) */}
+      {/* Competency Matrix */}
       <section className="bg-[#111827] border border-slate-800 rounded-xl overflow-hidden">
         <div className="px-6 py-4 border-b border-slate-800 flex items-center justify-between">
           <h2 className="text-base font-semibold text-slate-100">Journal des modules débloqués</h2>
@@ -148,7 +186,7 @@ export const LogbookView: React.FC<LogbookViewProps> = ({
                 return (
                   <tr key={m.id} className="hover:bg-slate-800/30">
                     <td className="px-6 py-3.5 font-medium text-slate-100">
-                      0{m.number}. {m.title}
+                      {String(m.number).padStart(2, '0')}. {m.title}
                     </td>
                     <td className="px-6 py-3.5 text-slate-400 whitespace-nowrap">{m.phase}</td>
                     <td className="px-6 py-3.5 whitespace-nowrap font-mono">
@@ -186,7 +224,7 @@ export const LogbookView: React.FC<LogbookViewProps> = ({
         {unlockedCount < modules.length && (
           <div className="px-6 py-3.5 bg-[#0D131F] border-t border-slate-800 text-xs text-slate-400">
             {modules.length - unlockedCount} module(s) supplémentaire(s) masqué(s) jusqu’à validation
-            complète du module 0{unlockedCount}.
+            complète du module {String(unlockedCount).padStart(2, '0')}.
           </div>
         )}
       </section>

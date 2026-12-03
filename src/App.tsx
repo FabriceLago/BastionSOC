@@ -1,20 +1,32 @@
 import { useState, useEffect, useMemo } from 'react';
 import { SOC_CURRICULUM } from './data/curriculum';
 import { CERTIFICATION_TRACKS } from './data/certifications';
-import { CertAttemptRecord, TraineeProgress } from './types/soc';
+import { CertAttemptRecord, OpsProgress, TraineeProgress } from './types/soc';
 import { TopBar, AppTab } from './components/TopBar';
 import { CurriculumView } from './components/CurriculumView';
 import { CourseView } from './components/CourseView';
 import { LabWorkspace } from './components/labs/LabWorkspace';
 import { CertificationsView } from './components/CertificationsView';
 import { LogbookView } from './components/LogbookView';
+import { TerrainSocView } from './components/ops/TerrainSocView';
 import { Lock, BookOpen } from 'lucide-react';
 
 const STORAGE_KEY = 'bastion_soc_progress_v1';
 
+const DEFAULT_OPS: OpsProgress = {
+  bestShiftScore: null,
+  shiftsCompleted: 0,
+  passedDetectionIds: [],
+  bestInterviewScore: null,
+  interviewsCompleted: 0,
+  masteredFlashcardIds: [],
+  missedCertQuestionIds: []
+};
+
 const DEFAULT_PROGRESS: TraineeProgress = {
   modules: {},
-  certAttempts: []
+  certAttempts: [],
+  ops: DEFAULT_OPS
 };
 
 function loadProgress(): TraineeProgress {
@@ -24,7 +36,11 @@ function loadProgress(): TraineeProgress {
     const parsed = JSON.parse(raw) as TraineeProgress;
     return {
       modules: parsed.modules || {},
-      certAttempts: Array.isArray(parsed.certAttempts) ? parsed.certAttempts : []
+      certAttempts: Array.isArray(parsed.certAttempts) ? parsed.certAttempts : [],
+      ops: {
+        ...DEFAULT_OPS,
+        ...(parsed.ops || {})
+      }
     };
   } catch {
     return DEFAULT_PROGRESS;
@@ -37,6 +53,8 @@ export default function App() {
   const [selectedModuleId, setSelectedModuleId] = useState<string | null>(null);
   const [subView, setSubView] = useState<'list' | 'course' | 'lab'>('list');
 
+  const opsProgress: OpsProgress = progress.ops || DEFAULT_OPS;
+
   useEffect(() => {
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(progress));
@@ -45,8 +63,7 @@ export default function App() {
     }
   }, [progress]);
 
-  // Strict Gating: Count how many modules are unlocked (module 1 is always unlocked;
-  // module N+1 is unlocked ONLY if module N has BOTH coursePassed AND labPassed)
+  // Strict Gating: Module N+1 is unlocked ONLY if Module N has BOTH coursePassed AND labPassed
   const unlockedCount = useMemo(() => {
     let unlocked = 1;
     for (let i = 0; i < SOC_CURRICULUM.length - 1; i++) {
@@ -60,7 +77,8 @@ export default function App() {
     return unlocked;
   }, [progress.modules]);
 
-  const currentFrontierModule = SOC_CURRICULUM[Math.min(unlockedCount - 1, SOC_CURRICULUM.length - 1)];
+  const currentFrontierModule =
+    SOC_CURRICULUM[Math.min(unlockedCount - 1, SOC_CURRICULUM.length - 1)];
 
   const activeModule = useMemo(() => {
     if (!selectedModuleId) return currentFrontierModule;
@@ -146,10 +164,84 @@ export default function App() {
   };
 
   const handleRecordCertAttempt = (record: CertAttemptRecord) => {
-    setProgress((prev) => ({
-      ...prev,
-      certAttempts: [record, ...prev.certAttempts]
-    }));
+    setProgress((prev) => {
+      const prevOps = prev.ops || DEFAULT_OPS;
+      const mergedMissed = Array.from(
+        new Set([...prevOps.missedCertQuestionIds, ...(record.missedQuestionIds || [])])
+      );
+      return {
+        ...prev,
+        certAttempts: [record, ...prev.certAttempts],
+        ops: {
+          ...prevOps,
+          missedCertQuestionIds: mergedMissed
+        }
+      };
+    });
+  };
+
+  const handleCompleteShift = (scorePercent: number) => {
+    setProgress((prev) => {
+      const prevOps = prev.ops || DEFAULT_OPS;
+      return {
+        ...prev,
+        ops: {
+          ...prevOps,
+          shiftsCompleted: prevOps.shiftsCompleted + 1,
+          bestShiftScore:
+            prevOps.bestShiftScore === null
+              ? scorePercent
+              : Math.max(prevOps.bestShiftScore, scorePercent)
+        }
+      };
+    });
+  };
+
+  const handlePassDetection = (challengeId: string) => {
+    setProgress((prev) => {
+      const prevOps = prev.ops || DEFAULT_OPS;
+      if (prevOps.passedDetectionIds.includes(challengeId)) return prev;
+      return {
+        ...prev,
+        ops: {
+          ...prevOps,
+          passedDetectionIds: [...prevOps.passedDetectionIds, challengeId]
+        }
+      };
+    });
+  };
+
+  const handleCompleteInterview = (scorePercent: number) => {
+    setProgress((prev) => {
+      const prevOps = prev.ops || DEFAULT_OPS;
+      return {
+        ...prev,
+        ops: {
+          ...prevOps,
+          interviewsCompleted: prevOps.interviewsCompleted + 1,
+          bestInterviewScore:
+            prevOps.bestInterviewScore === null
+              ? scorePercent
+              : Math.max(prevOps.bestInterviewScore, scorePercent)
+        }
+      };
+    });
+  };
+
+  const handleToggleFlashcard = (cardId: string) => {
+    setProgress((prev) => {
+      const prevOps = prev.ops || DEFAULT_OPS;
+      const exists = prevOps.masteredFlashcardIds.includes(cardId);
+      return {
+        ...prev,
+        ops: {
+          ...prevOps,
+          masteredFlashcardIds: exists
+            ? prevOps.masteredFlashcardIds.filter((id) => id !== cardId)
+            : [...prevOps.masteredFlashcardIds, cardId]
+        }
+      };
+    });
   };
 
   const handleResetProgress = () => {
@@ -161,10 +253,12 @@ export default function App() {
 
   const activeModProgress = progress.modules[activeModule.id];
   const frontierState = progress.modules[currentFrontierModule.id];
+  const frontierNum = String(currentFrontierModule.number).padStart(2, '0');
+  const activeNum = String(activeModule.number).padStart(2, '0');
   const resumeLabel =
     frontierState?.coursePassed && !frontierState?.labPassed
-      ? `Labo 0${currentFrontierModule.number}`
-      : `Module 0${currentFrontierModule.number}`;
+      ? `Labo ${frontierNum}`
+      : `Module ${frontierNum}`;
 
   return (
     <div className="min-h-screen bg-[#0B0F17] text-[#E6EDF3] flex flex-col">
@@ -223,10 +317,10 @@ export default function App() {
                 <Lock className="w-6 h-6" />
               </div>
               <h2 className="text-xl font-bold text-slate-50">
-                Labo 0{activeModule.number} verrouillé par le Maître de Stage
+                Labo {activeNum} verrouillé par le Maître de Stage
               </h2>
               <p className="text-sm text-slate-300 leading-relaxed">
-                Vous devez d’abord suivre le cours du Module 0{activeModule.number} ({activeModule.title}) et
+                Vous devez d’abord suivre le cours du Module {activeNum} ({activeModule.title}) et
                 réussir le contrôle théorique (minimum {activeModule.passScorePercent}%) avant d’accéder
                 à la simulation pratique.
               </p>
@@ -236,10 +330,20 @@ export default function App() {
                 className="px-5 py-2.5 text-sm font-semibold bg-sky-600 hover:bg-sky-500 text-white rounded-lg inline-flex items-center gap-2 transition-colors whitespace-nowrap"
               >
                 <BookOpen className="w-4 h-4" />
-                Ouvrir le cours du Module 0{activeModule.number}
+                Ouvrir le cours du Module {activeNum}
               </button>
             </div>
           )
+        )}
+
+        {activeTab === 'terrain' && (
+          <TerrainSocView
+            opsProgress={opsProgress}
+            onCompleteShift={handleCompleteShift}
+            onPassDetection={handlePassDetection}
+            onCompleteInterview={handleCompleteInterview}
+            onToggleFlashcard={handleToggleFlashcard}
+          />
         )}
 
         {activeTab === 'certifications' && (
@@ -255,9 +359,11 @@ export default function App() {
             modules={SOC_CURRICULUM}
             certifications={CERTIFICATION_TRACKS}
             progress={progress}
+            opsProgress={opsProgress}
             unlockedCount={unlockedCount}
             onResetProgress={handleResetProgress}
             onOpenCertifications={() => handleNavigate('certifications')}
+            onOpenTerrain={() => handleNavigate('terrain')}
           />
         )}
       </main>

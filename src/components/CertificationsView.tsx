@@ -53,6 +53,9 @@ export const CertificationsView: React.FC<CertificationsViewProps> = ({
 
   const finishExam = (track: CertificationTrack, currentAnswers: Record<string, number>, currentMode: 'entrainement' | 'examen') => {
     const correctCount = track.questions.filter((q) => currentAnswers[q.id] === q.correctIndex).length;
+    const missedQuestionIds = track.questions
+      .filter((q) => currentAnswers[q.id] !== q.correctIndex)
+      .map((q) => q.id);
     const scorePercent = Math.round((correctCount / track.questions.length) * 100);
     const passed = scorePercent >= track.passingScorePercent;
 
@@ -70,7 +73,8 @@ export const CertificationsView: React.FC<CertificationsViewProps> = ({
       scorePercent,
       passed,
       correctCount,
-      totalCount: track.questions.length
+      totalCount: track.questions.length,
+      missedQuestionIds
     });
   };
 

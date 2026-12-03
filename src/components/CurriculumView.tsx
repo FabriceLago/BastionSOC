@@ -36,8 +36,10 @@ export const CurriculumView: React.FC<CurriculumViewProps> = ({
   const progressPct = Math.round((completedModulesCount / modules.length) * 100);
 
   const rankLabel =
-    completedModulesCount >= 8
-      ? 'Analyste SOC L2 Validé'
+    completedModulesCount >= 11
+      ? 'Analyste SOC L2 Expert Validé'
+      : completedModulesCount >= 8
+      ? 'Analyste SOC L2 Confirmé'
       : completedModulesCount >= 5
       ? 'Analyste SOC L1 Opérationnel'
       : completedModulesCount >= 2
@@ -174,7 +176,9 @@ export const CurriculumView: React.FC<CurriculumViewProps> = ({
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
                   <div className="space-y-2 max-w-3xl">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-400">
-                      <span className="font-mono text-slate-300">Module 0{mod.number}</span>
+                      <span className="font-mono text-slate-300">
+                        Module {String(mod.number).padStart(2, '0')}
+                      </span>
                       <span aria-hidden="true">·</span>
                       <span>{mod.phase}</span>
                       <span aria-hidden="true">·</span>
@@ -198,7 +202,7 @@ export const CurriculumView: React.FC<CurriculumViewProps> = ({
                     </div>
 
                     <h3 className="text-xl font-semibold text-slate-50">
-                      0{mod.number}. {mod.title}
+                      {String(mod.number).padStart(2, '0')}. {mod.title}
                     </h3>
                     <p className="text-sm text-slate-300 leading-relaxed">{mod.subtitle}</p>
 
@@ -280,7 +284,7 @@ export const CurriculumView: React.FC<CurriculumViewProps> = ({
               </div>
             </div>
             <div className="text-xs font-mono text-slate-500 whitespace-nowrap shrink-0">
-              Prérequis : Module 0{unlockedCount} (Cours + Labo)
+              Prérequis : Module {String(unlockedCount).padStart(2, '0')} (Cours + Labo)
             </div>
           </div>
         )}

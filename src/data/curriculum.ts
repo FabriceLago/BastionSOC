@@ -1354,9 +1354,9 @@ export const SOC_CURRICULUM: SocModule[] = [
     durationMinutes: 35,
     skills: ['AWS CloudTrail', 'IAM Least Privilege', 'S3 Bucket Policy', 'Entra ID Logs'],
     mentorIntro:
-      'Dernière épreuve avant votre validation SOC L2 complète. Les infrastructures modernes tournent sur AWS, Azure et GCP. Une clé d’accès IAM oubliée dans un dépôt Git suffit à exposer toute une entreprise en trois minutes. Prouvez-moi que vous savez lire CloudTrail et remédier sans trembler.',
+      'Les infrastructures modernes tournent sur AWS, Azure et GCP. Une clé d’accès IAM oubliée dans un dépôt Git suffit à exposer toute une entreprise en trois minutes. Prouvez-moi que vous savez lire CloudTrail et remédier sans trembler.',
     mentorPassDebrief:
-      'Félicitations. Vous avez complété l’intégralité du cursus de Zéro à Analyste SOC L2 avec rigueur. Vous êtes désormais armé pour les entretiens techniques SOC L1/L2 et prêt à attaquer nos examens blancs de certifications (SC-900, Security+, AWS, Azure, GCP).',
+      'Très bien joué sur AWS CloudTrail. Passons maintenant aux trois modules spécialisés SOC L2 avancé : d’abord l’analyse forensique réseau paquet par paquet (Wireshark / PCAP) au module 9.',
     passScorePercent: 75,
     sections: [
       {
@@ -1571,6 +1571,570 @@ export const SOC_CURRICULUM: SocModule[] = [
           placeholder: 'Ex: mon-bucket-prod',
           acceptedAnswers: ['corp-prod-finances-archives'],
           hint: 'Ouvrez le JSON de l’événement PutBucketPolicy.'
+        }
+      ]
+    }
+  },
+  {
+    id: 'mod-09-pcap-wireshark',
+    number: 9,
+    phase: 'Analyste SOC L2',
+    title: 'Analyse Réseau Avancée & Inspection PCAP (Wireshark)',
+    subtitle: 'Reconstituer une exfiltration HTTP et un tunneling DNS paquet par paquet.',
+    durationMinutes: 35,
+    skills: ['Wireshark / PCAP', 'Follow TCP Stream', 'DNS Tunneling', 'Extraction HTTP'],
+    mentorIntro:
+      'Quand les logs applicatifs manquent ou ont été effacés, le réseau ne ment jamais. En SOC L2, vous ouvrez la capture PCAP dans Wireshark, vous filtrez HTTP et DNS, et vous reconstruisez le flux TCP pour prouver exactement ce qui a été volé.',
+    mentorPassDebrief:
+      'Excellente analyse PCAP : vous avez reconstitué le flux HTTP d’exfiltration et repéré le domaine de tunneling DNS. Prochaine étape : Microsoft Sentinel et Microsoft Entra ID.',
+    passScorePercent: 75,
+    sections: [
+      {
+        id: 'm9-s1',
+        title: '1. Filtres Wireshark indispensables en investigation SOC',
+        summary:
+          'Une capture réseau contient des milliers de paquets. L’analyste filtre immédiatement par protocole, IP ou flux applicatif.',
+        keyPoints: [
+          'http.request.method == "POST" : isole les envois de données (formulaires, exfiltration, upload webshell).',
+          'dns.qry.name : permet de repérer des sous-domaines anormalement longs encodés en hexadécimal ou Base32 (DNS Tunneling).',
+          'Follow TCP Stream (Suivre le flux TCP) : réassemble tous les paquets d’une session en texte lisible (requêtes HTTP, commandes shell).'
+        ],
+        codeOrLogExample: {
+          label: 'Signature typique de tunneling DNS dans un PCAP',
+          content:
+            'DNS Standard query A 61646d696e3a533363726574.exfil-cdn-drop.xyz\nDNS Standard query TXT chunk02-706179726f6c6c.exfil-cdn-drop.xyz'
+        },
+        mentorWarning:
+          'Un User-Agent inhabituel (ex: curl/7.81, python-requests, Go-http-client) sur un poste comptable Windows est un indicateur immédiat d’automatisation malveillante.'
+      }
+    ],
+    theoryQuiz: [
+      {
+        id: 'm9-q1',
+        prompt: 'Dans Wireshark, quelle fonctionnalité réassemble l’intégralité d’une conversation HTTP ou TCP en texte continu lisible ?',
+        options: ['ARP Resolve', 'Follow TCP Stream (Suivre le flux TCP)', 'Ping Sweep', 'MAC Spoofing'],
+        correctIndex: 1,
+        explanation:
+          'Follow TCP Stream reconstitue l’échange complet client/serveur d’une session TCP sans avoir à lire chaque paquet individuellement.'
+      },
+      {
+        id: 'm9-q2',
+        prompt: 'Quel indice dans une capture DNS trahit une exfiltration par DNS Tunneling ?',
+        options: [
+          'Une requête A standard vers www.microsoft.com',
+          'Des dizaines de requêtes vers un domaine inconnu contenant de longs sous-domaines à forte entropie (encodés)',
+          'L’utilisation du port UDP 53',
+          'Une réponse DNS en moins de 15 millisecondes'
+        ],
+        correctIndex: 1,
+        explanation:
+          'Les outils de DNS tunneling (dnscat2, iodine) encodent les données volées dans des étiquettes de sous-domaines vers un serveur DNS contrôlé par l’attaquant.'
+      },
+      {
+        id: 'm9-q3',
+        prompt: 'Quel filtre Wireshark isole uniquement les requêtes HTTP envoyant des données vers un serveur ?',
+        options: ['http.request.method == "POST"', 'tcp.port == 22', 'icmp.type == 8', 'arp.opcode == 1'],
+        correctIndex: 0,
+        explanation:
+          'http.request.method == "POST" filtre précisément les requêtes HTTP POST utilisées pour transmettre des identifiants ou fichiers.'
+      },
+      {
+        id: 'm9-q4',
+        prompt: 'Pourquoi un analyste inspecte-t-il l’en-tête HTTP "User-Agent" lors d’une investigation PCAP ?',
+        options: [
+          'Il chiffre le corps du paquet',
+          'Il permet de détecter un script ou malware (python-requests, curl, PowerShell) au lieu d’un navigateur standard',
+          'Il indique l’adresse MAC du pare-feu',
+          'Il remplace le certificat TLS'
+        ],
+        correctIndex: 1,
+        explanation:
+          'Un User-Agent scripté ou falsifié sur un poste bureautique révèle souvent un implant ou un outil d’exfiltration.'
+      }
+    ],
+    lab: {
+      type: 'pcap',
+      captureFile: 'capture_wkstn_fin09_20261203.pcapng',
+      scenarioBrief:
+        'La sonde NDR a capturé un PCAP suspect depuis WKSTN-FIN-09 (10.20.4.33). Filtrez les paquets HTTP et DNS, utilisez "Suivre le flux TCP" sur le POST suspect, et extrayez le domaine de tunneling DNS, le User-Agent de l’implant et le nom du fichier exfiltré.',
+      objectives: [
+        'Filtrer la capture PCAP par protocole (DNS / HTTP)',
+        'Inspecter le détail des couches et ouvrir le flux TCP reconstitué',
+        'Extraire le domaine DNS malveillant, le User-Agent et le fichier volé'
+      ],
+      packets: [
+        {
+          no: 1,
+          time: '0.000000',
+          src: '10.20.4.33',
+          dst: '10.20.0.10',
+          protocol: 'DNS',
+          length: 74,
+          info: 'Standard query 0x41a2 A portal.office.com',
+          layers: ['Ethernet II', 'IPv4: 10.20.4.33 -> 10.20.0.10', 'UDP: 51204 -> 53', 'DNS Query: portal.office.com (Type A)'],
+          payloadAscii: '..A..........portal.office.com.....'
+        },
+        {
+          no: 2,
+          time: '0.412104',
+          src: '10.20.4.33',
+          dst: '52.96.165.18',
+          protocol: 'TLS',
+          length: 517,
+          info: 'Client Hello (SNI=portal.office.com)',
+          layers: ['Ethernet II', 'IPv4: 10.20.4.33 -> 52.96.165.18', 'TCP: 51210 -> 443', 'TLSv1.3 Client Hello'],
+          payloadAscii: '....ClientHello...portal.office.com...'
+        },
+        {
+          no: 3,
+          time: '1.108442',
+          src: '10.20.4.33',
+          dst: '10.20.0.10',
+          protocol: 'DNS',
+          length: 128,
+          info: 'Standard query 0x99f1 TXT 7365637265742d6b65792d3031.telemetry-sync-hub.ru',
+          layers: [
+            'Ethernet II',
+            'IPv4: 10.20.4.33 -> 10.20.0.10',
+            'UDP: 51902 -> 53',
+            'DNS Query: 7365637265742d6b65792d3031.telemetry-sync-hub.ru (Type TXT — Entropie élevée)'
+          ],
+          payloadAscii: '...7365637265742d6b65792d3031.telemetry-sync-hub.ru....',
+          suspicious: true
+        },
+        {
+          no: 4,
+          time: '1.219015',
+          src: '10.20.4.33',
+          dst: '185.174.101.66',
+          protocol: 'TCP',
+          length: 66,
+          info: '52014 -> 8080 [SYN] Seq=0 Win=64240',
+          layers: ['Ethernet II', 'IPv4: 10.20.4.33 -> 185.174.101.66', 'TCP: 52014 -> 8080 [SYN]'],
+          payloadAscii: '(TCP Handshake SYN)',
+          streamId: 'tcp-stream-4',
+          suspicious: true
+        },
+        {
+          no: 5,
+          time: '1.248900',
+          src: '10.20.4.33',
+          dst: '185.174.101.66',
+          protocol: 'HTTP',
+          length: 412,
+          info: 'POST /gate/upload.php HTTP/1.1 (application/octet-stream)',
+          layers: [
+            'Ethernet II',
+            'IPv4: 10.20.4.33 -> 185.174.101.66',
+            'TCP: 52014 -> 8080 [PSH, ACK]',
+            'HTTP POST /gate/upload.php (Host: 185.174.101.66:8080)'
+          ],
+          payloadAscii:
+            'POST /gate/upload.php HTTP/1.1\nHost: 185.174.101.66:8080\nUser-Agent: PyExfil-Agent/2.4\nX-Source-File: salaires_comex_2026.xlsx\nContent-Length: 14820',
+          streamId: 'tcp-stream-4',
+          suspicious: true
+        },
+        {
+          no: 6,
+          time: '1.295110',
+          src: '185.174.101.66',
+          dst: '10.20.4.33',
+          protocol: 'HTTP',
+          length: 148,
+          info: 'HTTP/1.1 200 OK (text/plain)',
+          layers: ['Ethernet II', 'IPv4: 185.174.101.66 -> 10.20.4.33', 'TCP: 8080 -> 52014 [PSH, ACK]', 'HTTP 200 OK'],
+          payloadAscii: 'HTTP/1.1 200 OK\nServer: nginx\n\nUPLOAD_ACK:OK_STORED',
+          streamId: 'tcp-stream-4',
+          suspicious: true
+        },
+        {
+          no: 7,
+          time: '2.004120',
+          src: '10.20.4.33',
+          dst: '10.20.0.10',
+          protocol: 'DNS',
+          length: 132,
+          info: 'Standard query 0x99f8 TXT 6368756e6b322d6962616e2d6672.telemetry-sync-hub.ru',
+          layers: [
+            'Ethernet II',
+            'IPv4: 10.20.4.33 -> 10.20.0.10',
+            'UDP: 51908 -> 53',
+            'DNS Query: 6368756e6b322d6962616e2d6672.telemetry-sync-hub.ru (Type TXT)'
+          ],
+          payloadAscii: '...6368756e6b322d6962616e2d6672.telemetry-sync-hub.ru....',
+          suspicious: true
+        }
+      ],
+      tcpStreams: {
+        'tcp-stream-4': {
+          title: 'Follow TCP Stream (eq 4) — 10.20.4.33:52014 <-> 185.174.101.66:8080',
+          content:
+            '>>> CLIENT (10.20.4.33)\nPOST /gate/upload.php HTTP/1.1\nHost: 185.174.101.66:8080\nUser-Agent: PyExfil-Agent/2.4\nX-Host: WKSTN-FIN-09\nX-Source-File: salaires_comex_2026.xlsx\nContent-Type: application/octet-stream\nContent-Length: 14820\n\n[BINARY_ARCHIVE_STREAM_TRUNCATED_14820_BYTES]\n\n<<< SERVER (185.174.101.66)\nHTTP/1.1 200 OK\nServer: nginx\nContent-Type: text/plain\n\nUPLOAD_ACK:OK_STORED'
+        }
+      },
+      questions: [
+        {
+          id: 'dns_domain',
+          label: 'Domaine racine utilisé pour le tunneling DNS',
+          placeholder: 'Ex: exemple-dns.xyz',
+          acceptedAnswers: ['telemetry-sync-hub.ru', 'telemetry-sync-hub[.]ru'],
+          hint: 'Filtrez sur DNS et regardez les requêtes TXT à longs sous-domaines hexadécimaux.'
+        },
+        {
+          id: 'http_ua',
+          label: 'En-tête User-Agent exact de l’outil d’exfiltration HTTP',
+          placeholder: 'Ex: curl/7.81',
+          acceptedAnswers: ['pyexfil-agent/2.4'],
+          hint: 'Cliquez sur le paquet #5 (HTTP POST) ou utilisez "Suivre le flux TCP".'
+        },
+        {
+          id: 'exfil_file',
+          label: 'Nom exact du fichier exfiltré (en-tête X-Source-File)',
+          placeholder: 'Ex: fichier.xlsx',
+          acceptedAnswers: ['salaires_comex_2026.xlsx'],
+          hint: 'Inspectez les en-têtes du POST /gate/upload.php dans le flux TCP.'
+        }
+      ]
+    }
+  },
+  {
+    id: 'mod-10-sentinel-entra',
+    number: 10,
+    phase: 'Analyste SOC L2',
+    title: 'Microsoft Sentinel, Entra ID & OAuth Consent Phishing',
+    subtitle: 'Protéger l’identité hybride Microsoft 365 — passerelle directe vers SC-900 et AZ-900/305.',
+    durationMinutes: 30,
+    skills: ['Microsoft Sentinel', 'Entra ID AuditLogs', 'OAuth Consent Phishing', 'Conditional Access'],
+    mentorIntro:
+      'Aujourd’hui, les attaquants ne volent plus seulement des mots de passe : ils volent des jetons OAuth pour contourner le MFA ! Ce module vous prépare autant au SOC L2 Microsoft Sentinel qu’aux certifications SC-900 et Azure.',
+    mentorPassDebrief:
+      'Parfaitement identifié : vous avez repéré l’application OAuth malveillante et l’utilisateur ciblé dans Entra ID. Dernier module du parcours : Threat Intelligence et Pivot d’IOC.',
+    passScorePercent: 75,
+    sections: [
+      {
+        id: 'm10-s1',
+        title: '1. Comprendre l’attaque Illicit Consent Grant (OAuth Phishing)',
+        summary:
+          'Dans Microsoft Entra ID, un attaquant incite un employé à approuver une application cloud tierce non vérifiée demandant des permissions Microsoft Graph (Mail.Read, Files.ReadWrite.All).',
+        keyPoints: [
+          'Même si l’employé change son mot de passe et active le MFA, le jeton OAuth (Refresh Token) de l’application malveillante reste actif tant que l’entreprise ne révoque pas l’Enterprise Application !',
+          'Dans Microsoft Sentinel, cette activité se chasse dans AuditLogs (OperationName == "Consent to application" ou "Add app role assignment grant to user").',
+          'La remédiation définitive consiste à restreindre le consentement utilisateur dans Entra ID (Admin Consent Workflow).'
+        ],
+        codeOrLogExample: {
+          label: 'Requête Sentinel KQL — Chasse aux consentements OAuth risqués',
+          content:
+            'AuditLogs\n| where OperationName == "Consent to application"\n| where TargetResources contains "Mail.Read" or TargetResources contains "Files.Read"\n| project TimeGenerated, InitiatedBy, TargetResources'
+        },
+        mentorWarning:
+          'Réinitialiser le mot de passe d’une victime d’OAuth Consent Phishing sans supprimer l’application dans Entra ID laisse l’attaquant lire les emails indéfiniment.'
+      }
+    ],
+    theoryQuiz: [
+      {
+        id: 'm10-q1',
+        prompt: 'Pourquoi un attaquant privilégie-t-il une attaque OAuth Illicit Consent Grant sur Microsoft 365 ?',
+        options: [
+          'Elle nécessite un accès physique au poste',
+          'Le jeton OAuth accordé persiste même après un changement de mot de passe et contourne le MFA',
+          'Elle fonctionne uniquement sur Linux',
+          'Elle désactive automatiquement Azure Bastion'
+        ],
+        correctIndex: 1,
+        explanation:
+          'L’application obtient des jetons API Microsoft Graph indépendants du mot de passe tant que le consentement n’est pas révoqué.'
+      },
+      {
+        id: 'm10-q2',
+        prompt: 'Dans quelle table Microsoft Sentinel recherchez-vous les créations d’applications et consentements OAuth Entra ID ?',
+        options: ['AuditLogs', 'Heartbeat', 'Perf', 'Syslog'],
+        correctIndex: 0,
+        explanation:
+          'AuditLogs enregistre toutes les modifications d’annuaire, rôles et consentements d’applications dans Microsoft Entra ID.'
+      },
+      {
+        id: 'm10-q3',
+        prompt: 'Quelle mesure préventive Entra ID bloque durablement les attaques par consentement OAuth malveillant ?',
+        options: [
+          'Autoriser tous les utilisateurs à approuver n’importe quelle application',
+          'Désactiver le consentement utilisateur libre et activer le flux d’approbation administrateur (Admin Consent Workflow)',
+          'Supprimer Conditional Access',
+          'Désactiver la journalisation SigninLogs'
+        ],
+        correctIndex: 1,
+        explanation:
+          'L’Admin Consent Workflow oblige un administrateur à valider chaque nouvelle application tierce demandant des permissions Graph.'
+      },
+      {
+        id: 'm10-q4',
+        prompt: 'Lors de la remédiation d’un Illicit Consent Grant, quelle action est obligatoire en plus de la révocation des sessions utilisateur ?',
+        options: [
+          'Révoquer et supprimer l’Enterprise Application / Service Principal malveillant dans Entra ID',
+          'Changer le fond d’écran du poste',
+          'Redémarrer le routeur Wi-Fi',
+          'Fermer le ticket sans action'
+        ],
+        correctIndex: 0,
+        explanation:
+          'Il faut révoquer les permissions OAuth et supprimer/désactiver le Service Principal de l’application malveillante.'
+      }
+    ],
+    lab: {
+      type: 'siem',
+      consoleName: 'Microsoft Sentinel — Tables: SigninLogs & AuditLogs (Entra ID)',
+      alertTitle: 'Alerte Sentinel #MS-774 : Consentement OAuth suspect à hauts privilèges Graph',
+      scenarioBrief:
+        'Microsoft Sentinel lève une alerte sur un consentement d’application non vérifiée dans votre tenant Entra ID. Inspectez les journaux SigninLogs et AuditLogs pour identifier la victime, le nom exact de l’application malveillante, la permission critique accordée et qualifier l’incident.',
+      objectives: [
+        'Filtrer les journaux Entra ID (AuditLogs / SigninLogs)',
+        'Identifier l’application malveillante non vérifiée et la permission Microsoft Graph accordée',
+        'Valider la qualification Vrai Positif et le rapport d’escalade Sentinel'
+      ],
+      logs: [
+        {
+          id: 'ent-1',
+          timestamp: '2026-12-03 10:02:14 UTC',
+          severity: 'INFO',
+          host: 'EntraID-Tenant',
+          eventId: 'SigninLogs',
+          user: 'c.lefevre@entreprise-corp.fr',
+          srcIp: '82.64.18.102',
+          action: 'SIGNIN_SUCCESS',
+          details: 'App: Microsoft Teams | ConditionalAccess: Success | Paris, FR',
+          raw: '{"table":"SigninLogs","user":"c.lefevre@entreprise-corp.fr","app":"Microsoft Teams","ca":"success","ip":"82.64.18.102"}'
+        },
+        {
+          id: 'ent-2',
+          timestamp: '2026-12-03 10:15:40 UTC',
+          severity: 'MEDIUM',
+          host: 'EntraID-Tenant',
+          eventId: 'SigninLogs',
+          user: 'd.fabre@entreprise-corp.fr',
+          srcIp: '193.142.146.35',
+          action: 'SIGNIN_MFA_PROMPT',
+          details: 'App: DocuSign-FastVerify | RiskLevel: High | Anonymous Proxy IP',
+          raw: '{"table":"SigninLogs","user":"d.fabre@entreprise-corp.fr","app":"DocuSign-FastVerify","risk":"high","src_ip":"193.142.146.35"}',
+          isMalicious: true
+        },
+        {
+          id: 'ent-3',
+          timestamp: '2026-12-03 10:16:08 UTC',
+          severity: 'CRITICAL',
+          host: 'EntraID-Tenant',
+          eventId: 'AuditLogs',
+          user: 'd.fabre@entreprise-corp.fr',
+          srcIp: '193.142.146.35',
+          action: 'Consent to application',
+          details: 'AppDisplayName: DocuSign-FastVerify (Unverified) | Scope: Mail.ReadWrite.All, offline_access',
+          raw: '{"table":"AuditLogs","operation":"Consent to application","initiatedBy":"d.fabre@entreprise-corp.fr","app":"DocuSign-FastVerify","verifiedPublisher":false,"scopes":["Mail.ReadWrite.All","offline_access"]}',
+          isMalicious: true
+        },
+        {
+          id: 'ent-4',
+          timestamp: '2026-12-03 10:17:22 UTC',
+          severity: 'HIGH',
+          host: 'EntraID-Tenant',
+          eventId: 'GraphAPI',
+          user: 'd.fabre@entreprise-corp.fr',
+          srcIp: '193.142.146.35',
+          action: 'MAILBOX_ITEMS_ACCESSED',
+          details: 'AppId: DocuSign-FastVerify accessed 312 messages via /v1.0/me/messages in 18 seconds',
+          raw: '{"table":"CloudAppEvents","app":"DocuSign-FastVerify","user":"d.fabre@entreprise-corp.fr","endpoint":"/v1.0/me/messages","count":312}',
+          isMalicious: true
+        }
+      ],
+      verdictOptions: [
+        { id: 'tp', label: 'Vrai Positif — Révoquer l’application Entra ID, couper les sessions et activer Admin Consent', isCorrect: true },
+        { id: 'bp', label: 'Bénin Positif — Intégration officielle DocuSign validée', isCorrect: false },
+        { id: 'fp', label: 'Faux Positif — Activité Teams normale', isCorrect: false }
+      ],
+      questions: [
+        {
+          id: 'entra_victim',
+          label: 'Adresse email complète de l’utilisateur victime du Consent Phishing',
+          placeholder: 'Ex: u.nom@entreprise-corp.fr',
+          acceptedAnswers: ['d.fabre@entreprise-corp.fr'],
+          hint: 'Consultez l’événement AuditLogs "Consent to application".'
+        },
+        {
+          id: 'rogue_app',
+          label: 'Nom exact de l’application OAuth non vérifiée approuvée',
+          placeholder: 'Ex: EvilApp',
+          acceptedAnswers: ['docusign-fastverify'],
+          hint: 'Regardez le champ AppDisplayName dans AuditLogs.'
+        },
+        {
+          id: 'graph_scope',
+          label: 'Permission Microsoft Graph critique sur la messagerie accordée',
+          placeholder: 'Ex: Mail.Read',
+          acceptedAnswers: ['mail.readwrite.all'],
+          hint: 'Inspectez le tableau scopes dans le JSON brut de AuditLogs.'
+        }
+      ]
+    }
+  },
+  {
+    id: 'mod-11-threat-intel',
+    number: 11,
+    phase: 'Analyste SOC L2',
+    title: 'Threat Intelligence, Pivot d’IOC & Cartographie d’Infrastructure',
+    subtitle: 'Partir d’un seul hash suspect pour démanteler toute l’infrastructure C2 d’une campagne.',
+    durationMinutes: 30,
+    skills: ['VirusTotal', 'AbuseIPDB', 'WHOIS / Passive DNS', 'Pivot d’IOC'],
+    mentorIntro:
+      'Dernière épreuve d’expertise SOC L2. Un analyste L1 bloque l’IP qu’il voit dans son alerte. Un analyste L2 pivote via Threat Intelligence (VirusTotal, Passive DNS, WHOIS, AbuseIPDB) pour découvrir les domaines frères et bloquer TOUTE l’infrastructure attaquante avant la deuxième vague.',
+    mentorPassDebrief:
+      'Bravo ! Vous avez bouclé les 11 modules complets du cursus Bastion SOC (Fondations -> SOC L1 -> SOC L2 Avancé). Utilisez maintenant l’onglet Terrain SOC et les Examens Blancs pour affûter vos réflexes avant vos recrutements et certifications.',
+    passScorePercent: 75,
+    sections: [
+      {
+        id: 'm11-s1',
+        title: '1. La Pyramide de la Douleur (Pyramid of Pain) & le Pivot d’IOC',
+        summary:
+          'Bloquer un hash SHA-256 ou une IP seule ne coûte que 2 minutes à un attaquant. En pivotant vers ses domaines, son ASN, ses certificats et surtout ses TTP, vous lui imposez un coût opérationnel majeur.',
+        keyPoints: [
+          'Pivot Hash -> C2 : VirusTotal révèle les adresses IP et domaines contactés par un binaire en sandbox.',
+          'Pivot IP -> Domaines (Passive DNS) : une même IP C2 héberge souvent plusieurs domaines de phishing ou de staging de la même campagne.',
+          'Pivot WHOIS / ASN : un registrar bulletproof ou une date de création de domaine inférieure à 7 jours (Newly Registered Domain) confirme une infrastructure jetable.'
+        ],
+        mentorWarning:
+          'Ne téléchargez jamais un document interne confidentiel sur VirusTotal public ! En SOC, on recherche uniquement le HASH SHA-256 (jamais le fichier brut).'
+      }
+    ],
+    theoryQuiz: [
+      {
+        id: 'm11-q1',
+        prompt: 'Dans la "Pyramid of Pain" de David Bianco, quel indicateur est le plus difficile et coûteux à changer pour un attaquant ?',
+        options: ['Les hashes de fichiers', 'Les adresses IP', 'Les TTP (Tactiques, Techniques et Procédures)', 'Les noms de domaines'],
+        correctIndex: 2,
+        explanation:
+          'Les TTP sont au sommet de la pyramide : changer d’outils et de comportements oblige l’attaquant à repenser toute son opération.'
+      },
+      {
+        id: 'm11-q2',
+        prompt: 'Quelle précaution de confidentialité est OBLIGATOIRE avant d’interroger VirusTotal sur un fichier suspect interne ?',
+        options: [
+          'Envoyer directement le fichier PDF confidentiel pour analyse publique',
+          'Rechercher uniquement son hash SHA-256 afin de ne jamais fuiter de document interne sur un service public',
+          'Renommer le fichier en test.txt',
+          'Désactiver HTTPS'
+        ],
+        correctIndex: 1,
+        explanation:
+          'Tout fichier téléversé sur VirusTotal public devient téléchargeable par les abonnés payants du monde entier. Toujours chercher le hash seul.'
+      },
+      {
+        id: 'm11-q3',
+        prompt: 'À quoi sert le Passive DNS lors d’un pivot Threat Intelligence sur une IP C2 ?',
+        options: [
+          'Chiffrer les disques du serveur',
+          'Découvrir tous les autres noms de domaines malveillants ayant résolu vers cette même IP C2',
+          'Réinitialiser le mot de passe Active Directory',
+          'Tester la bande passante Internet'
+        ],
+        correctIndex: 1,
+        explanation:
+          'Le Passive DNS relie une IP C2 aux domaines frères utilisés dans la même campagne pour un blocage proactif.'
+      },
+      {
+        id: 'm11-q4',
+        prompt: 'Pourquoi un domaine créé il y a 2 jours (NRD — Newly Registered Domain) dans un email bancaire est-il hautement suspect ?',
+        options: [
+          'Les banques changent de nom de domaine chaque semaine',
+          'Les attaquants enregistrent des domaines jetables juste avant leurs campagnes de phishing/C2 pour éviter les listes noires',
+          'Les domaines récents ne supportent pas TCP',
+          'Ce n’est jamais un indicateur de risque'
+        ],
+        correctIndex: 1,
+        explanation:
+          'Les domaines nouvellement enregistrés (< 30 jours) sont massivement associés aux campagnes de phishing et infrastructures C2 jetables.'
+      }
+    ],
+    lab: {
+      type: 'threat_intel',
+      caseId: 'TI-2026-PIVOT-04',
+      initialIndicator: '7c4a8d09ca3762af61e59520943dc26494f8941b',
+      scenarioBrief:
+        'L’EDR a bloqué un binaire inconnu (hash 7c4a8d09ca3762af61e59520943dc26494f8941b). Utilisez la console Threat Intelligence pour pivoter du hash -> IP C2 -> domaines frères (Passive DNS) -> attribution du groupe de menace, puis complétez votre fiche de blocage proactif.',
+      objectives: [
+        'Rechercher le hash initial dans la console Threat Intelligence',
+        'Cliquer sur les pivots (IP C2 puis domaine secondaire) pour cartographier toute la campagne',
+        'Identifier l’IP C2, le domaine frère caché et le groupe de menace attribué'
+      ],
+      artifacts: {
+        '7c4a8d09ca3762af61e59520943dc26494f8941b': {
+          indicator: '7c4a8d09ca3762af61e59520943dc26494f8941b',
+          kind: 'hash',
+          verdict: 'MALVEILLANT',
+          sourceSummary: 'VirusTotal : 54 / 72 détections (Backdoor.Win64.ShadowLoader)',
+          details: [
+            { label: 'Type de fichier', value: 'Win64 PE Executable (DLL)' },
+            { label: 'Première soumission', value: '2026-12-01 08:12 UTC' },
+            { label: 'IP C2 contactée (Sandbox)', value: '194.87.211.94' },
+            { label: 'Famille / Cluster', value: 'ShadowLoader (Campagne FIN-EU-Q4)' }
+          ],
+          pivots: ['194.87.211.94']
+        },
+        '194.87.211.94': {
+          indicator: '194.87.211.94',
+          kind: 'ip',
+          verdict: 'MALVEILLANT',
+          sourceSummary: 'AbuseIPDB : Score de confiance 100% (418 signalements C2 / Brute Force)',
+          details: [
+            { label: 'ASN / Hébergeur', value: 'AS208091 — Bulletproof VPS Hosting Ltd' },
+            { label: 'Pays', value: 'Moldavie (MD)' },
+            { label: 'Passive DNS (Domaine 1)', value: 'cdn-update-eu.net' },
+            { label: 'Passive DNS (Domaine frère 2)', value: 'swift-portal-verify.org' }
+          ],
+          pivots: ['cdn-update-eu.net', 'swift-portal-verify.org']
+        },
+        'cdn-update-eu.net': {
+          indicator: 'cdn-update-eu.net',
+          kind: 'domain',
+          verdict: 'MALVEILLANT',
+          sourceSummary: 'WHOIS / Threat Feed : Domaine C2 actif enregistré il y a 4 jours',
+          details: [
+            { label: 'Date création WHOIS', value: '2026-11-29 (NRD — 4 jours)' },
+            { label: 'Certificat TLS', value: 'Let’s Encrypt (émetteur automatisé)' },
+            { label: 'Usage observé', value: 'Livraison stage 2 ShadowLoader' }
+          ],
+          pivots: ['swift-portal-verify.org']
+        },
+        'swift-portal-verify.org': {
+          indicator: 'swift-portal-verify.org',
+          kind: 'domain',
+          verdict: 'MALVEILLANT',
+          sourceSummary: 'Threat Intel Attribution : Portail phishing bancaire lié à FIN-COBALT',
+          details: [
+            { label: 'Date création WHOIS', value: '2026-11-30 (NRD — 3 jours)' },
+            { label: 'IP résolue', value: '194.87.211.94' },
+            { label: 'Groupe de menace attribué', value: 'FIN-COBALT (UNC-4910)' },
+            { label: 'Recommandation SOC', value: 'Bloquer immédiatement sur DNS/Proxy avant la phase phishing' }
+          ],
+          pivots: ['194.87.211.94']
+        }
+      },
+      questions: [
+        {
+          id: 'ti_ip',
+          label: 'Adresse IP du serveur C2 révélée par le pivot du hash',
+          placeholder: 'Ex: 198.51.100.1',
+          acceptedAnswers: ['194.87.211.94'],
+          hint: 'Lancez la recherche sur le hash initial et regardez IP C2 contactée.'
+        },
+        {
+          id: 'ti_sibling',
+          label: 'Domaine frère de phishing bancaire découvert via Passive DNS',
+          placeholder: 'Ex: exemple-phish.org',
+          acceptedAnswers: ['swift-portal-verify.org', 'swift-portal-verify[.]org'],
+          hint: 'Pivotez sur l’IP 194.87.211.94 pour afficher les domaines Passive DNS.'
+        },
+        {
+          id: 'ti_group',
+          label: 'Nom du groupe de menace attribué sur le domaine frère',
+          placeholder: 'Ex: APT29',
+          acceptedAnswers: ['fin-cobalt', 'unc-4910', 'fin-cobalt (unc-4910)'],
+          hint: 'Cliquez sur le pivot swift-portal-verify.org pour lire l’attribution.'
         }
       ]
     }

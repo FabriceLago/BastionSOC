@@ -1,6 +1,6 @@
 import React from 'react';
 
-export type AppTab = 'parcours' | 'labo' | 'certifications' | 'carnet';
+export type AppTab = 'parcours' | 'labo' | 'terrain' | 'certifications' | 'carnet';
 
 interface TopBarProps {
   activeTab: AppTab;
@@ -18,6 +18,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   const navItems: Array<{ id: AppTab; label: string }> = [
     { id: 'parcours', label: 'Parcours SOC' },
     { id: 'labo', label: 'Labo Actif' },
+    { id: 'terrain', label: 'Terrain SOC' },
     { id: 'certifications', label: 'Certifications' },
     { id: 'carnet', label: 'Carnet de Bord' }
   ];

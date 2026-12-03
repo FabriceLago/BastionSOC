@@ -7,6 +7,8 @@ import { SiemLab } from './SiemLab';
 import { EdrLab } from './EdrLab';
 import { IncidentResponseLab } from './IncidentResponseLab';
 import { CloudAuditLab } from './CloudAuditLab';
+import { PcapLab } from './PcapLab';
+import { ThreatIntelLab } from './ThreatIntelLab';
 import { MentorBriefing } from '../MentorBriefing';
 
 interface LabWorkspaceProps {
@@ -46,6 +48,10 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
         );
       case 'cloud_audit':
         return <CloudAuditLab config={module.lab} alreadyPassed={alreadyPassed} onPass={onPassLab} />;
+      case 'pcap':
+        return <PcapLab config={module.lab} alreadyPassed={alreadyPassed} onPass={onPassLab} />;
+      case 'threat_intel':
+        return <ThreatIntelLab config={module.lab} alreadyPassed={alreadyPassed} onPass={onPassLab} />;
     }
   };
 
