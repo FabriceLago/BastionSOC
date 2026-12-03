@@ -1,0 +1,8 @@
+{
+  "name": "Bastion SOC",
+  "description": "Académie opérationnelle de cybersécurité SOC L1 et L2 avec cours progressifs verrouillés, simulations de laboratoires en conditions réelles et examens blancs de certifications (SC-900, AWS, Azure, CompTIA Security+, GCP).",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

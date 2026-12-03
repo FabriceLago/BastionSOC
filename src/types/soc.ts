@@ -1,0 +1,317 @@
+export type SocPhase = 'Fondations (Niveau 0)' | 'Analyste SOC L1' | 'Analyste SOC L2';
+
+export type LabType =
+  | 'terminal'
+  | 'phishing'
+  | 'siem'
+  | 'edr'
+  | 'incident_response'
+  | 'cloud_audit';
+
+export interface CourseSection {
+  id: string;
+  title: string;
+  summary: string;
+  keyPoints: string[];
+  codeOrLogExample?: {
+    label: string;
+    content: string;
+  };
+  referenceTable?: {
+    headers: string[];
+    rows: string[][];
+  };
+  mentorWarning: string;
+}
+
+export interface QuizQuestion {
+  id: string;
+  prompt: string;
+  options: string[];
+  correctIndex: number;
+  explanation: string;
+}
+
+export interface TerminalCommandSpec {
+  pattern: string;
+  output: string;
+  marksDiscovery?: string;
+}
+
+export interface TerminalLabConfig {
+  type: 'terminal';
+  hostname: string;
+  username: string;
+  scenarioBrief: string;
+  objectives: string[];
+  availableCommandsHint: string[];
+  commands: Record<string, string>;
+  dynamicPatterns?: Array<{
+    match: string;
+    output: string;
+    actionId?: string;
+  }>;
+  requiredActionId?: string;
+  requiredActionLabel?: string;
+  questions: Array<{
+    id: string;
+    label: string;
+    placeholder: string;
+    acceptedAnswers: string[];
+    hint: string;
+  }>;
+}
+
+export interface PhishingLabConfig {
+  type: 'phishing';
+  scenarioBrief: string;
+  objectives: string[];
+  email: {
+    subject: string;
+    fromDisplay: string;
+    fromAddress: string;
+    toAddress: string;
+    date: string;
+    replyTo: string;
+    returnPath: string;
+    spf: 'PASS' | 'FAIL' | 'SOFTFAIL';
+    dkim: 'PASS' | 'FAIL' | 'NONE';
+    dmarc: 'PASS' | 'FAIL';
+    originIp: string;
+    rawHeaders: string;
+    bodyParagraphs: string[];
+    ctaText: string;
+    ctaDisplayedUrl: string;
+    ctaActualUrl: string;
+    attachment: {
+      filename: string;
+      size: string;
+      sha256: string;
+      vtDetections: string;
+      sandboxBehavior: string;
+    };
+  };
+  questions: Array<{
+    id: string;
+    label: string;
+    placeholder: string;
+    acceptedAnswers: string[];
+    hint: string;
+  }>;
+  requiredActions: Array<{
+    id: string;
+    label: string;
+    shouldSelect: boolean;
+  }>;
+}
+
+export interface SiemLogEntry {
+  id: string;
+  timestamp: string;
+  severity: 'INFO' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+  host: string;
+  eventId: string;
+  user: string;
+  srcIp: string;
+  action: string;
+  details: string;
+  raw: string;
+  isMalicious?: boolean;
+}
+
+export interface SiemLabConfig {
+  type: 'siem';
+  consoleName: string;
+  alertTitle: string;
+  scenarioBrief: string;
+  objectives: string[];
+  logs: SiemLogEntry[];
+  mitreOptions?: Array<{
+    id: string;
+    name: string;
+    tactic: string;
+    isCorrect: boolean;
+  }>;
+  verdictOptions?: Array<{
+    id: string;
+    label: string;
+    isCorrect: boolean;
+  }>;
+  questions: Array<{
+    id: string;
+    label: string;
+    placeholder: string;
+    acceptedAnswers: string[];
+    hint: string;
+  }>;
+}
+
+export interface EdrProcessNode {
+  pid: number;
+  ppid: number;
+  name: string;
+  user: string;
+  integrity: 'Medium' | 'High' | 'System';
+  commandLine: string;
+  network?: string;
+  suspicious?: boolean;
+  sha256: string;
+}
+
+export interface EdrLabConfig {
+  type: 'edr';
+  hostname: string;
+  alertTitle: string;
+  scenarioBrief: string;
+  objectives: string[];
+  processes: EdrProcessNode[];
+  encodedPayload: string;
+  decodedPayload: string;
+  requireHostIsolation: boolean;
+  questions: Array<{
+    id: string;
+    label: string;
+    placeholder: string;
+    acceptedAnswers: string[];
+    hint: string;
+  }>;
+}
+
+export interface IrActionStep {
+  id: string;
+  phase: 'Identification' | 'Confinement' | 'Éradication' | 'Recouvrement' | 'Piège';
+  label: string;
+  description: string;
+  expectedOrder?: number;
+  isTrap?: boolean;
+  trapFeedback?: string;
+  successFeedback?: string;
+}
+
+export interface IncidentResponseLabConfig {
+  type: 'incident_response';
+  incidentId: string;
+  title: string;
+  scenarioBrief: string;
+  affectedAssets: Array<{
+    host: string;
+    role: string;
+    initialState: string;
+  }>;
+  objectives: string[];
+  steps: IrActionStep[];
+  finalQuestion: {
+    prompt: string;
+    options: string[];
+    correctIndex: number;
+    explanation: string;
+  };
+}
+
+export interface CloudTrailEvent {
+  id: string;
+  eventTime: string;
+  eventName: string;
+  eventSource: string;
+  userIdentity: string;
+  accessKeyId: string;
+  sourceIPAddress: string;
+  region: string;
+  risk: 'NORMAL' | 'SUSPECT' | 'CRITIQUE';
+  rawJson: string;
+}
+
+export interface CloudAuditLabConfig {
+  type: 'cloud_audit';
+  accountLabel: string;
+  scenarioBrief: string;
+  objectives: string[];
+  events: CloudTrailEvent[];
+  remediationControls: Array<{
+    id: string;
+    resource: string;
+    currentState: string;
+    actionLabel: string;
+    remediatedState: string;
+    required: boolean;
+  }>;
+  questions: Array<{
+    id: string;
+    label: string;
+    placeholder: string;
+    acceptedAnswers: string[];
+    hint: string;
+  }>;
+}
+
+export type LabConfig =
+  | TerminalLabConfig
+  | PhishingLabConfig
+  | SiemLabConfig
+  | EdrLabConfig
+  | IncidentResponseLabConfig
+  | CloudAuditLabConfig;
+
+export interface SocModule {
+  id: string;
+  number: number;
+  phase: SocPhase;
+  title: string;
+  subtitle: string;
+  durationMinutes: number;
+  skills: string[];
+  mentorIntro: string;
+  mentorPassDebrief: string;
+  passScorePercent: number;
+  sections: CourseSection[];
+  theoryQuiz: QuizQuestion[];
+  lab: LabConfig;
+}
+
+export type CertProvider = 'Microsoft' | 'AWS' | 'CompTIA' | 'Google Cloud';
+
+export interface CertQuestion {
+  id: string;
+  domain: string;
+  difficulty: 'Fondamental' | 'Intermédiaire' | 'Avancé';
+  scenario?: string;
+  prompt: string;
+  options: string[];
+  correctIndex: number;
+  explanation: string;
+}
+
+export interface CertificationTrack {
+  id: string;
+  code: string;
+  title: string;
+  provider: CertProvider;
+  level: string;
+  passingScorePercent: number;
+  examDurationMinutes: number;
+  description: string;
+  domains: string[];
+  questions: CertQuestion[];
+}
+
+export interface ModuleProgress {
+  coursePassed: boolean;
+  bestQuizScore: number;
+  labPassed: boolean;
+  completedAt?: string;
+}
+
+export interface CertAttemptRecord {
+  certId: string;
+  date: string;
+  mode: 'entrainement' | 'examen';
+  scorePercent: number;
+  passed: boolean;
+  correctCount: number;
+  totalCount: number;
+}
+
+export interface TraineeProgress {
+  modules: Record<string, ModuleProgress>;
+  certAttempts: CertAttemptRecord[];
+}
