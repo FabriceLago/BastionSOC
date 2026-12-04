@@ -1087,5 +1087,299 @@ export const CERTIFICATION_TRACKS: CertificationTrack[] = [
           'L’OSCP exige 70/100 points en 23h45 suivis de 24h pour livrer un rapport de pentest reproductible avec preuves (proof.txt + ipconfig/whoami). Les outils d’exploitation automatique (sqlmap, scanners commerciaux) sont strictement interdits et Metasploit est limité à une seule machine cible.'
       }
     ]
+  },
+  {
+    id: 'ceh',
+    code: '312-50 / CEH v13',
+    title: 'CEH — Certified Ethical Hacker',
+    provider: 'EC-Council',
+    level: 'Intermédiaire · Ethical Hacking, Pentest',
+    passingScorePercent: 70,
+    examDurationMinutes: 240,
+    description:
+      'La certification internationale d’EC-Council couvrant les 5 phases du hacking éthique : reconnaissance OSINT, scanning réseau, énumération, exploitation système/web/sans-fil et évasion de défenses.',
+    domains: [
+      'Reconnaissance & Scanning',
+      'Énumération & Analyse de Vulnérabilités',
+      'Hacking Système, Réseau & Web',
+      'Évasion IDS/Firewall & Sans-Fil'
+    ],
+    questions: [
+      {
+        id: 'ceh-1',
+        domain: 'Reconnaissance & Scanning',
+        difficulty: 'Fondamental',
+        scenario: 'Lors d’une phase de reconnaissance passive (Footprinting), vous devez cartographier les sous-domaines, certificats TLS et adresses IP publiques d’une organisation cible sans envoyer le moindre paquet directement à ses serveurs.',
+        prompt: 'Quelle combinaison d’actions respecte strictement le footprinting passif ?',
+        options: [
+          'Lancer un scan Nmap complet (-p- -A) sur la plage IP de l’entreprise',
+          'Consulter les registres WHOIS, les logs Certificate Transparency (crt.sh), Shodan et des requêtes Google Dorks (site:, filetype:)',
+          'Effectuer un brute-force de répertoires web avec Gobuster',
+          'Envoyer des requêtes ICMP Echo (ping sweep) sur le sous-réseau DMZ'
+        ],
+        correctIndex: 1,
+        explanation:
+          'Le footprinting passif collecte des renseignements uniquement via des sources tierces (OSINT : WHOIS, crt.sh, Shodan, Google Dorks) sans toucher directement l’infrastructure cible.'
+      },
+      {
+        id: 'ceh-2',
+        domain: 'Reconnaissance & Scanning',
+        difficulty: 'Intermédiaire',
+        scenario: 'Un auditeur lance la commande « nmap -sS -Pn -p 22,80,443,445 10.10.20.15 » contre un serveur protégé par un pare-feu bloquant l’ICMP.',
+        prompt: 'Comment fonctionne le scan TCP SYN (-sS) lorsqu’un port cible est ouvert ?',
+        options: [
+          'Nmap envoie un SYN, reçoit un SYN/ACK du serveur puis répond immédiatement par un RST afin de ne pas finaliser le 3-way handshake TCP',
+          'Nmap complète intégralement la connexion TCP avec un ACK puis ferme avec FIN',
+          'Nmap envoie uniquement des paquets UDP vides',
+          'Nmap envoie un paquet avec tous les flags TCP désactivés (Null Scan)'
+        ],
+        correctIndex: 0,
+        explanation:
+          'Le scan -sS (Half-Open / SYN Stealth Scan) interrompt la poignée de main TCP par un paquet RST dès réception du SYN/ACK, le rendant plus rapide et moins susceptible d’être journalisé par les services applicatifs.'
+      },
+      {
+        id: 'ceh-3',
+        domain: 'Énumération & Analyse de Vulnérabilités',
+        difficulty: 'Intermédiaire',
+        scenario: 'Durant un test interne, vous détectez le port UDP 161 ouvert sur plusieurs commutateurs réseau et routeurs de cœur de réseau.',
+        prompt: 'Quel protocole écoute sur ce port et quelle faille d’énumération critique recherche un Ethical Hacker en priorité ?',
+        options: [
+          'SMTP — relais de messagerie ouvert',
+          'SNMP — utilisation de SNMPv1/v2c avec des chaînes de communauté par défaut (« public » / « private ») exposant toute la MIB (interfaces, routes, processus)',
+          'NTP — dérive d’horloge Kerberos',
+          'Syslog — lecture des fichiers locaux'
+        ],
+        correctIndex: 1,
+        explanation:
+          'SNMP écoute en UDP 161. En version v1/v2c avec des community strings faibles ou par défaut (public/private), des outils comme snmpwalk ou onesixtyone extraient la topologie réseau, les comptes et parfois modifient la configuration (SNMPv3 avec chiffrement/authentification est recommandé).'
+      },
+      {
+        id: 'ceh-4',
+        domain: 'Hacking Système, Réseau & Web',
+        difficulty: 'Intermédiaire',
+        scenario: 'Sur un LAN d’entreprise non segmenté, un attaquant diffuse en continu de fausses réponses ARP (Gratuitous ARP) associant sa propre adresse MAC à l’adresse IP de la passerelle par défaut.',
+        prompt: 'Quelle attaque est en cours et quelle contre-mesure commutateur (Layer 2) l’empêche efficacement ?',
+        options: [
+          'DNS Cache Poisoning — activer DNSSEC',
+          'ARP Spoofing / Poisoning (Man-in-the-Middle) — activer Dynamic ARP Inspection (DAI) couplé au DHCP Snooping sur les switches',
+          'SYN Flood — augmenter la bande passante Internet',
+          'SQL Injection — activer un WAF HTTP'
+        ],
+        correctIndex: 1,
+        explanation:
+          'L’ARP Spoofing redirige tout le trafic local vers la machine de l’attaquant (MitM). Sur les commutateurs managés, Dynamic ARP Inspection (DAI) valide les paquets ARP contre la table de liaison DHCP Snooping.'
+      },
+      {
+        id: 'ceh-5',
+        domain: 'Hacking Système, Réseau & Web',
+        difficulty: 'Intermédiaire',
+        scenario: 'Un utilisateur authentifié sur son portail bancaire visite un site malveillant dans un autre onglet. Ce site soumet silencieusement un formulaire POST vers la banque qui exécute un virement en profitant du cookie de session automatiquement envoyé par le navigateur.',
+        prompt: 'De quelle attaque web s’agit-il et quelle protection dédiée bloque ce mécanisme ?',
+        options: [
+          'Cross-Site Request Forgery (CSRF) — implémenter des jetons anti-CSRF imprévisibles (Synchronizer Token) et l’attribut de cookie SameSite=Strict/Lax',
+          'Directory Traversal — désactiver TLS 1.2',
+          'Brute-Force — bloquer le port 22',
+          'Buffer Overflow — activer l’ASLR sur le navigateur'
+        ],
+        correctIndex: 0,
+        explanation:
+          'Le CSRF force le navigateur de la victime à émettre une requête authentifiée non désirée. Les jetons anti-CSRF uniques par session/requête et l’attribut SameSite empêchent un site tiers de forger l’action.'
+      },
+      {
+        id: 'ceh-6',
+        domain: 'Hacking Système, Réseau & Web',
+        difficulty: 'Avancé',
+        scenario: 'Après compromission d’un poste Windows en administrateur local, l’attaquant extrait le hash NTLM du compte administrateur dans la mémoire du processus LSASS et s’authentifie directement en SMB sur d’autres serveurs sans jamais craquer le mot de passe.',
+        prompt: 'Comment s’appelle cette technique de mouvement latéral et quel mécanisme Windows aide à protéger LSASS ?',
+        options: [
+          'Rainbow Table Attack — utiliser LM Hash',
+          'Pass-the-Hash (PtH) — activer Windows Defender Credential Guard (VBS) et Protected Process Light (RunAsPPL)',
+          'Bluejacking — désactiver le Bluetooth',
+          'Clickjacking — ajouter l’en-tête X-Frame-Options'
+        ],
+        correctIndex: 1,
+        explanation:
+          'Pass-the-Hash réutilise directement le hash NTLM pour s’authentifier. Credential Guard isole les secrets NTLM/Kerberos dans un conteneur virtualisé (VBS) inaccessible même à un administrateur local.'
+      },
+      {
+        id: 'ceh-7',
+        domain: 'Évasion IDS/Firewall & Sans-Fil',
+        difficulty: 'Intermédiaire',
+        scenario: 'Lors d’un audit Wi-Fi WPA2-PSK (Personal), l’auditeur capture des trames de désauthentification suivies de 4 trames EAPOL échangées lors de la reconnexion d’un client légitime.',
+        prompt: 'Quel est l’objectif exact de la capture de ce 4-Way Handshake WPA2 ?',
+        options: [
+          'Déchiffrer directement la clé en clair sans aucun calcul grâce à un bug de WEP',
+          'Lancer une attaque par dictionnaire ou brute-force hors-ligne (aircrack-ng / Hashcat) sur la clé pré-partagée (PSK) à partir du MIC du 4-Way Handshake',
+          'Prendre le contrôle physique du point d’accès sans mot de passe',
+          'Injecter du code JavaScript dans les paquets Beacon'
+        ],
+        correctIndex: 1,
+        explanation:
+          'La désauthentification force un client à se reconnecter pour capturer le 4-Way Handshake EAPOL (ou un PMKID), permettant ensuite de tester des mots de passe hors-ligne pour retrouver la Pre-Shared Key (WPA3-SAE résiste à ce craquage hors-ligne).'
+      },
+      {
+        id: 'ceh-8',
+        domain: 'Évasion IDS/Firewall & Sans-Fil',
+        difficulty: 'Avancé',
+        scenario: 'Pour tester la capacité de détection d’un SOC face à une tentative d’évasion d’IDS réseau, un pentester utilise Nmap avec les options « -f -D RND:5 --source-port 53 ».',
+        prompt: 'Que cherchent respectivement à accomplir ces trois options d’évasion ?',
+        options: [
+          'Chiffrer la session en AES-256, ouvrir un shell interactif et purger les logs',
+          'Fragmenter les paquets IP (-f) pour perturber l’inspection d’en-têtes, noyer son IP réelle parmi 5 leurres aléatoires (-D RND:5) et usurper le port source DNS 53 pour contourner des règles pare-feu statiques permissives',
+          'Effectuer une attaque DDoS par amplification DNS uniquement',
+          'Désactiver l’antivirus Windows Defender à distance'
+        ],
+        correctIndex: 1,
+        explanation:
+          'La fragmentation IP (-f), les adresses leurres (-D / Decoys) et la manipulation du port source (--source-port 53 ou 80) sont des techniques classiques d’évasion IDS/Firewall évaluées au CEH pour vérifier le réassemblage des paquets et les règles stateful.'
+      }
+    ]
+  },
+  {
+    id: 'cissp',
+    code: 'CISSP (CAT)',
+    title: 'CISSP — Certified Information Systems Security Professional',
+    provider: 'ISC2',
+    level: 'Expert · Management, Architecture & Gouvernance',
+    passingScorePercent: 70,
+    examDurationMinutes: 180,
+    description:
+      'La référence mondiale de niveau RSSI / Architecte Sécurité couvrant les 8 domaines du CBK ISC2 : gouvernance & gestion des risques, modèles de sécurité, architecture, IAM, opérations BCP/DRP et SDLC sécurisé.',
+    domains: [
+      'Sécurité & Gestion des Risques',
+      'Architecture & Ingénierie de Sécurité',
+      'IAM, Réseau & Opérations de Sécurité',
+      'Développement Sécurisé & Conformité'
+    ],
+    questions: [
+      {
+        id: 'cissp-1',
+        domain: 'Sécurité & Gestion des Risques',
+        difficulty: 'Avancé',
+        scenario: 'Un datacenter critique d’une valeur (AV) de 500 000 € présente un facteur d’exposition (EF) de 40 % face à un risque d’inondation estimé à une occurrence tous les 5 ans (ARO = 0,2). Un fournisseur propose une mesure de protection coûtant 55 000 € par an qui réduirait le risque à zéro.',
+        prompt: 'Selon l’analyse quantitative des risques CISSP, quelle décision un RSSI doit-il recommander à la direction ?',
+        options: [
+          'Acheter immédiatement la mesure à 55 000 €/an car la sécurité n’a pas de prix',
+          'Refuser la mesure telle quelle : la perte annuelle attendue (ALE = SLE × ARO = 200 000 € × 0,2) est de 40 000 €/an, soit inférieure au coût annuel du contrôle (55 000 €)',
+          'Ignorer totalement le risque sans le documenter',
+          'Calculer uniquement le RTO sans tenir compte du coût'
+        ],
+        correctIndex: 1,
+        explanation:
+          'En gestion quantitative des risques (CISSP), SLE = AV × EF = 500 000 × 0,4 = 200 000 €, et ALE = SLE × ARO = 200 000 × 0,2 = 40 000 €/an. Un contrôle ne doit jamais coûter plus cher que l’ALE qu’il protège (principe coût-bénéfice).'
+      },
+      {
+        id: 'cissp-2',
+        domain: 'Architecture & Ingénierie de Sécurité',
+        difficulty: 'Avancé',
+        scenario: 'Vous concevez un système classifié militaire où la confidentialité absolue prime : un utilisateur classé Secret ne doit jamais lire un document Top Secret, ni copier une information Secret dans un dossier Public.',
+        prompt: 'Quel modèle formel de sécurité applique exactement ces deux règles (« No Read Up, No Write Down ») ?',
+        options: [
+          'Le modèle Biba (axé sur l’intégrité : No Read Down, No Write Up)',
+          'Le modèle Bell-LaPadula (Simple Security Property + Star Property *-Property)',
+          'Le modèle Clark-Wilson (séparation des tâches et transactions bien formées)',
+          'Le modèle Brewer-Nash (Chinese Wall contre les conflits d’intérêts)'
+        ],
+        correctIndex: 1,
+        explanation:
+          'Bell-LaPadula protège strictement la confidentialité via la Simple Security Property (No Read Up) et la *-Property (No Write Down). À l’inverse, Biba protège l’intégrité.'
+      },
+      {
+        id: 'cissp-3',
+        domain: 'Sécurité & Gestion des Risques',
+        difficulty: 'Intermédiaire',
+        scenario: 'Lors d’un audit de gouvernance des données, un administrateur système (Data Custodian) décide unilatéralement de déclasser une base clients « Confidentielle » en « Interne » pour simplifier ses sauvegardes.',
+        prompt: 'Pourquoi cette action viole-t-elle la séparation des rôles CISSP et qui détient réellement l’autorité de classification ?',
+        options: [
+          'Seul le Data Owner (propriétaire métier / cadre dirigeant) définit la classification et les règles de rétention ; le Data Custodian exécute techniquement les contrôles décidés',
+          'Seul l’auditeur externe est autorisé à classifier les données',
+          'L’administrateur système a raison car il gère les disques physiques',
+          'Les utilisateurs finaux choisissent librement le niveau de classification'
+        ],
+        correctIndex: 0,
+        explanation:
+          'Dans la gouvernance CISSP, le Data Owner (responsable métier) assume la responsabilité légale, décide de la classification et des accès. Le Data Custodian (IT/Ops) applique les sauvegardes, le chiffrement et les permissions selon les directives du Data Owner.'
+      },
+      {
+        id: 'cissp-4',
+        domain: 'IAM, Réseau & Opérations de Sécurité',
+        difficulty: 'Avancé',
+        scenario: 'Un incendie se déclare dans la salle serveur principale qui héberge des bases financières critiques. Le plan de reprise d’activité (DRP) est déclenché alors que des techniciens se trouvent encore dans le bâtiment.',
+        prompt: 'Quelle est la priorité absolue et non négociable dans tout plan BCP/DRP selon l’ISC2 ?',
+        options: [
+          'Sauvegarder immédiatement les bandes magnétiques avant d’évacuer',
+          'Assurer la sécurité et l’évacuation des personnes (Life Safety) avant toute protection d’actifs informatiques',
+          'Basculer le routage BGP vers le site de secours avant de déclencher l’alarme incendie',
+          'Prévenir d’abord la presse et les réseaux sociaux'
+        ],
+        correctIndex: 1,
+        explanation:
+          'Règle d’or du CISSP : la sécurité humaine (Life Safety) prime systématiquement sur la disponibilité, l’intégrité, la confidentialité et la valeur financière des systèmes.'
+      },
+      {
+        id: 'cissp-5',
+        domain: 'IAM, Réseau & Opérations de Sécurité',
+        difficulty: 'Intermédiaire',
+        scenario: 'Une entreprise e-commerce ne peut tolérer plus de 15 minutes d’interruption (RTO) et quasi aucune perte de données (RPO proche de zéro) en cas de sinistre majeur sur son datacenter principal.',
+        prompt: 'Quel type de site de secours (Recovery Site) correspond le mieux à cette exigence malgré son coût élevé ?',
+        options: [
+          'Cold Site (local vide équipé uniquement en électricité et climatisation)',
+          'Warm Site (matériel prêt mais sans données synchronisées en temps réel)',
+          'Hot Site (infrastructure complète identique avec réplication synchrone ou quasi-temps réel des données)',
+          'Reciprocal Agreement (accord mutuel informel avec une autre PME)'
+        ],
+        correctIndex: 2,
+        explanation:
+          'Un Hot Site dispose du matériel, du réseau et des données synchronisées en continu, permettant un basculement en quelques minutes (RTO/RPO très faibles), contrairement aux Warm et Cold Sites.'
+      },
+      {
+        id: 'cissp-6',
+        domain: 'Architecture & Ingénierie de Sécurité',
+        difficulty: 'Intermédiaire',
+        scenario: 'Alice veut envoyer un contrat confidentiel à Bob en garantissant à la fois la confidentialité du contenu, son intégrité et la non-répudiation de l’expéditeur.',
+        prompt: 'Quelle combinaison cryptographique asymétrique assure ces trois propriétés ?',
+        options: [
+          'Chiffrer le message avec la clé publique d’Alice et le signer avec la clé publique de Bob',
+          'Signer le hash du message avec la clé privée d’Alice (intégrité + non-répudiation), puis chiffrer le tout avec la clé publique de Bob (confidentialité)',
+          'Encoder le message en Base64 et le compresser en ZIP',
+          'Chiffrer le message avec la clé privée d’Alice uniquement'
+        ],
+        correctIndex: 1,
+        explanation:
+          'La signature avec la clé privée d’Alice prouve l’origine et l’intégrité (vérifiable avec la clé publique d’Alice), tandis que le chiffrement avec la clé publique de Bob garantit que seul Bob pourra déchiffrer le contenu avec sa clé privée.'
+      },
+      {
+        id: 'cissp-7',
+        domain: 'Développement Sécurisé & Conformité',
+        difficulty: 'Intermédiaire',
+        scenario: 'Votre organisation constate que les vulnérabilités découvertes en production coûtent 30 fois plus cher à corriger que celles traitées en amont. Vous devez intégrer la sécurité dans le cycle de vie logiciel (SDLC).',
+        prompt: 'Quelle démarche représente le mieux l’approche « Shift-Left » et la sécurité dès la conception (Security by Design) ?',
+        options: [
+          'Effectuer un seul pentest manuel la veille de la mise en production',
+          'Intégrer les exigences de sécurité, le Threat Modeling (ex. STRIDE), l’analyse statique (SAST) et la revue de dépendances (SCA) dès les phases d’expression de besoins, de conception et de CI/CD',
+          'Désactiver les tests unitaires pour livrer plus rapidement',
+          'S’appuyer uniquement sur un WAF en production sans corriger le code source'
+        ],
+        correctIndex: 1,
+        explanation:
+          'L’approche Shift-Left du domaine 8 CISSP intègre la sécurité dès le recueil des exigences, la modélisation des menaces (STRIDE) et l’automatisation SAST/SCA dans la pipeline CI/CD.'
+      },
+      {
+        id: 'cissp-8',
+        domain: 'Développement Sécurisé & Conformité',
+        difficulty: 'Avancé',
+        scenario: 'Suite à un vol de propriété intellectuelle suspecté chez un employé interne, l’équipe SOC doit collecter les preuves numériques sur son poste en vue d’une éventuelle procédure judiciaire.',
+        prompt: 'Quel principe forensique garantit que la preuve numérique reste recevable devant un tribunal ?',
+        options: [
+          'Copier les fichiers suspects sur une clé USB personnelle sans documenter les manipulations',
+          'Maintenir une Chaîne de Possession (Chain of Custody) stricte, travailler sur une image bit-à-bit vérifiée par empreinte cryptographique (SHA-256) et respecter l’ordre de volatilité (RAM avant disque)',
+          'Redémarrer immédiatement la machine pour nettoyer la mémoire vive',
+          'Modifier les horodatages des fichiers pour les aligner sur le fuseau horaire local'
+        ],
+        correctIndex: 1,
+        explanation:
+          'La recevabilité légale d’une preuve repose sur son intégrité (hash cryptographique + bloqueur en écriture), l’ordre de volatilité (RFC 3227 : registres/RAM avant disques) et une Chain of Custody traçant chaque personne ayant manipulé la preuve.'
+      }
+    ]
   }
 ];
