@@ -127,7 +127,7 @@ export const CurriculumView: React.FC<CurriculumViewProps> = ({
           <div className="absolute bottom-0 inset-x-0 p-5 space-y-1">
             <div className="text-xs font-mono text-sky-300">Règle stricte de progression</div>
             <p className="text-sm font-medium text-slate-100">
-              100% pratique · Zéro saut d’étape · 11 examens blancs de certifications inclus
+              100% pratique · Zéro saut d’étape · 12 examens blancs de certifications inclus
             </p>
           </div>
         </div>
@@ -138,7 +138,7 @@ export const CurriculumView: React.FC<CurriculumViewProps> = ({
         title="Consigne d’ouverture"
         message={
           completedModulesCount === modules.length
-            ? 'Vous avez validé l’ensemble du programme SOC L1 et L2. Maintenez votre niveau en passant les examens blancs CompTIA A+, SC-900, Security+, CEH, OSCP, CISSP, AWS, Azure et GCP en mode chronométré.'
+            ? 'Vous avez validé l’ensemble du programme SOC L1 et L2. Maintenez votre niveau en passant les examens blancs CompTIA A+, SC-900, Security+, CEH, OSCP, CISSP, ISO 27001, AWS, Azure et GCP en mode chronométré.'
             : `Vous êtes actuellement assigné au Module ${currentActiveModule.number} (${currentActiveModule.title}). Tant que le contrôle théorique ET le laboratoire pratique ne sont pas validés, je refuse de vous afficher le module suivant.`
         }
       />

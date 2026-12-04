@@ -36,18 +36,29 @@ export const TerminalLab: React.FC<TerminalLabProps> = ({ config, alreadyPassed,
       : null
   );
 
+  const MAX_CMD_LENGTH = 200;
+  const MAX_HISTORY = 50;
+  const MAX_LINES = 120;
+
   const outputEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const nextLineIdRef = useRef<number>(2);
+
+  const allocLineId = () => {
+    const id = nextLineIdRef.current;
+    nextLineIdRef.current += 1;
+    return id;
+  };
 
   useEffect(() => {
     outputEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [lines]);
 
   const executeCommand = (rawCmd: string) => {
-    const trimmed = rawCmd.trim();
+    const trimmed = rawCmd.trim().slice(0, MAX_CMD_LENGTH);
     if (!trimmed) return;
 
-    setHistory((prev) => [trimmed, ...prev]);
+    setHistory((prev) => [trimmed, ...prev].slice(0, MAX_HISTORY));
     setHistIdx(-1);
 
     if (trimmed === 'clear') {
@@ -57,7 +68,7 @@ export const TerminalLab: React.FC<TerminalLabProps> = ({ config, alreadyPassed,
     }
 
     const promptLine: TermLine = {
-      id: Date.now(),
+      id: allocLineId(),
       kind: 'cmd',
       text: `${config.username}@${config.hostname}:~$ ${trimmed}`
     };
@@ -68,6 +79,8 @@ export const TerminalLab: React.FC<TerminalLabProps> = ({ config, alreadyPassed,
       (p) => normalized.toLowerCase() === p.match.toLowerCase()
     );
 
+    const hasExactOwnCmd = Object.prototype.hasOwnProperty.call(config.commands, normalized);
+
     let outLine: TermLine;
     if (dynMatch) {
       if (dynMatch.actionId) {
@@ -76,37 +89,37 @@ export const TerminalLab: React.FC<TerminalLabProps> = ({ config, alreadyPassed,
         );
       }
       outLine = {
-        id: Date.now() + 1,
+        id: allocLineId(),
         kind: dynMatch.actionId ? 'ok' : 'err',
         text: dynMatch.output
       };
-    } else if (config.commands[normalized]) {
+    } else if (hasExactOwnCmd) {
       outLine = {
-        id: Date.now() + 1,
+        id: allocLineId(),
         kind: 'out',
         text: config.commands[normalized]
       };
     } else {
-      // Partial helpful match for grep
+      // Safe case-insensitive own-property lookup (blocks Object.prototype keys like constructor/toString/__proto__)
       const matchingKey = Object.keys(config.commands).find(
         (k) => k.toLowerCase() === normalized.toLowerCase()
       );
       if (matchingKey) {
         outLine = {
-          id: Date.now() + 1,
+          id: allocLineId(),
           kind: 'out',
           text: config.commands[matchingKey]
         };
       } else {
         outLine = {
-          id: Date.now() + 1,
+          id: allocLineId(),
           kind: 'err',
           text: `bash: ${trimmed}: commande non reconnue dans ce périmètre de labo. Tapez "help" pour voir les outils disponibles.`
         };
       }
     }
 
-    setLines((prev) => [...prev, promptLine, outLine]);
+    setLines((prev) => [...prev, promptLine, outLine].slice(-MAX_LINES));
     setInput('');
   };
 
@@ -240,6 +253,7 @@ export const TerminalLab: React.FC<TerminalLabProps> = ({ config, alreadyPassed,
             ref={inputRef}
             type="text"
             value={input}
+            maxLength={MAX_CMD_LENGTH}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder="Saisissez une commande Linux (ex: ss -tunap)..."

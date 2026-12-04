@@ -25,6 +25,8 @@ export const EdrLab: React.FC<EdrLabProps> = ({ config, alreadyPassed, onPass })
   const selectedProc: EdrProcessNode =
     config.processes.find((p) => p.pid === selectedPid) || config.processes[0];
 
+  const MAX_BASE64_LENGTH = 4096;
+
   const handleDecode = () => {
     setDecodeError('');
     const trimmed = base64Input.trim();
@@ -32,8 +34,12 @@ export const EdrLab: React.FC<EdrLabProps> = ({ config, alreadyPassed, onPass })
       setDecodeError('Collez d’abord la chaîne encodée après le paramètre -enc.');
       return;
     }
+    if (trimmed.length > MAX_BASE64_LENGTH) {
+      setDecodeError(`Entrée trop longue (maximum ${MAX_BASE64_LENGTH} caractères).`);
+      return;
+    }
     try {
-      const decoded = atob(trimmed);
+      const decoded = atob(trimmed).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '');
       setDecodedText(decoded);
     } catch {
       setDecodeError('Chaîne Base64 invalide. Copiez exactement le bloc après "-enc " sans espaces.');
@@ -189,6 +195,7 @@ export const EdrLab: React.FC<EdrLabProps> = ({ config, alreadyPassed, onPass })
 
           <textarea
             rows={3}
+            maxLength={MAX_BASE64_LENGTH}
             value={base64Input}
             onChange={(e) => setBase64Input(e.target.value)}
             placeholder="Collez ici la chaîne Base64 extraite de powershell.exe..."

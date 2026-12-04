@@ -248,7 +248,7 @@ export const LogbookView: React.FC<LogbookViewProps> = ({
           <div className="p-8 text-center space-y-3">
             <Award className="w-8 h-8 text-slate-600 mx-auto" />
             <p className="text-sm text-slate-400">
-              Aucun examen blanc passé pour le moment (CompTIA A+, SC-900, Security+, CEH, OSCP, CISSP, AWS, Azure, GCP).
+              Aucun examen blanc passé pour le moment (CompTIA A+, SC-900, Security+, CEH, OSCP, CISSP, ISO 27001, AWS, Azure, GCP).
             </p>
             <button
               type="button"

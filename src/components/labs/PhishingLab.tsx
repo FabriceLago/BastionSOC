@@ -172,7 +172,10 @@ export const PhishingLab: React.FC<PhishingLabProps> = ({ config, alreadyPassed,
                   <div className="pt-3 border-t border-slate-800 text-xs font-mono space-y-1">
                     <div className="text-slate-400">Attribut href réel détecté (défangé) :</div>
                     <div className="text-rose-400 break-all">
-                      {email.ctaActualUrl.replace('https://', 'hxxps://').replace('.', '[.]')}
+                      {email.ctaActualUrl
+                        .replace(/^https:\/\//i, 'hxxps://')
+                        .replace(/^http:\/\//i, 'hxxp://')
+                        .replace(/\./g, '[.]')}
                     </div>
                   </div>
                 )}

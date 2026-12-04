@@ -9,59 +9,68 @@ import { LabWorkspace } from './components/labs/LabWorkspace';
 import { CertificationsView } from './components/CertificationsView';
 import { LogbookView } from './components/LogbookView';
 import { TerrainSocView } from './components/ops/TerrainSocView';
+import { SecurityPortalView } from './components/SecurityPortalView';
 import { Lock, BookOpen } from 'lucide-react';
-
-const STORAGE_KEY = 'bastion_soc_progress_v1';
-
-const DEFAULT_OPS: OpsProgress = {
-  bestShiftScore: null,
-  shiftsCompleted: 0,
-  passedDetectionIds: [],
-  bestInterviewScore: null,
-  interviewsCompleted: 0,
-  masteredFlashcardIds: [],
-  missedCertQuestionIds: []
-};
-
-const DEFAULT_PROGRESS: TraineeProgress = {
-  modules: {},
-  certAttempts: [],
-  ops: DEFAULT_OPS
-};
-
-function loadProgress(): TraineeProgress {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return DEFAULT_PROGRESS;
-    const parsed = JSON.parse(raw) as TraineeProgress;
-    return {
-      modules: parsed.modules || {},
-      certAttempts: Array.isArray(parsed.certAttempts) ? parsed.certAttempts : [],
-      ops: {
-        ...DEFAULT_OPS,
-        ...(parsed.ops || {})
-      }
-    };
-  } catch {
-    return DEFAULT_PROGRESS;
-  }
-}
+import {
+  DEFAULT_OPS,
+  DEFAULT_PROGRESS,
+  clampPercent,
+  clearSafeProgress,
+  loadSafeProgress,
+  sanitizeProgress,
+  saveSafeProgress
+} from './utils/progressSecurity';
+import {
+  AuthSessionState,
+  fetchServerProgress,
+  fetchSession,
+  saveServerProgress
+} from './utils/apiClient';
 
 export default function App() {
-  const [progress, setProgress] = useState<TraineeProgress>(loadProgress);
+  const [progress, setProgress] = useState<TraineeProgress>(loadSafeProgress);
   const [activeTab, setActiveTab] = useState<AppTab>('parcours');
   const [selectedModuleId, setSelectedModuleId] = useState<string | null>(null);
   const [subView, setSubView] = useState<'list' | 'course' | 'lab'>('list');
+  const [session, setSession] = useState<AuthSessionState>({
+    authenticated: false,
+    user: null,
+    adminClaimed: false,
+    envAdminPasscodeConfigured: false,
+    serverAvailable: true
+  });
 
   const opsProgress: OpsProgress = progress.ops || DEFAULT_OPS;
 
-  useEffect(() => {
+  const syncProgressFromServer = async () => {
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(progress));
+      const remote = await fetchServerProgress();
+      if (remote.progress) {
+        const sanitized = sanitizeProgress(remote.progress);
+        setProgress(sanitized);
+      }
     } catch {
-      // Ignore storage quota errors
+      // Fall back to sanitized local progress safely
     }
-  }, [progress]);
+  };
+
+  useEffect(() => {
+    fetchSession().then((sess) => {
+      setSession(sess);
+      if (sess.authenticated) {
+        syncProgressFromServer();
+      }
+    });
+  }, []);
+
+  useEffect(() => {
+    saveSafeProgress(progress);
+    if (session.authenticated) {
+      saveServerProgress(progress).catch(() => {
+        // Best-effort server sync; local copy remains sanitized
+      });
+    }
+  }, [progress, session.authenticated]);
 
   // Strict Gating: Module N+1 is unlocked ONLY if Module N has BOTH coursePassed AND labPassed
   const unlockedCount = useMemo(() => {
@@ -128,6 +137,9 @@ export default function App() {
   };
 
   const handlePassCourse = (moduleId: string, scorePercent: number) => {
+    const idx = SOC_CURRICULUM.findIndex((m) => m.id === moduleId);
+    if (idx === -1 || idx >= unlockedCount) return;
+    const safeScore = clampPercent(scorePercent);
     setProgress((prev) => {
       const existing = prev.modules[moduleId];
       return {
@@ -136,7 +148,7 @@ export default function App() {
           ...prev.modules,
           [moduleId]: {
             coursePassed: true,
-            bestQuizScore: Math.max(existing?.bestQuizScore || 0, scorePercent),
+            bestQuizScore: Math.max(existing?.bestQuizScore || 0, safeScore),
             labPassed: existing?.labPassed || false,
             completedAt: existing?.completedAt
           }
@@ -146,15 +158,18 @@ export default function App() {
   };
 
   const handlePassLab = (moduleId: string) => {
+    const idx = SOC_CURRICULUM.findIndex((m) => m.id === moduleId);
+    if (idx === -1 || idx >= unlockedCount) return;
     setProgress((prev) => {
       const existing = prev.modules[moduleId];
+      if (!existing?.coursePassed) return prev;
       return {
         ...prev,
         modules: {
           ...prev.modules,
           [moduleId]: {
             coursePassed: true,
-            bestQuizScore: existing?.bestQuizScore || 100,
+            bestQuizScore: clampPercent(existing.bestQuizScore),
             labPassed: true,
             completedAt: new Date().toISOString()
           }
@@ -168,10 +183,10 @@ export default function App() {
       const prevOps = prev.ops || DEFAULT_OPS;
       const mergedMissed = Array.from(
         new Set([...prevOps.missedCertQuestionIds, ...(record.missedQuestionIds || [])])
-      );
+      ).slice(0, 500);
       return {
         ...prev,
-        certAttempts: [record, ...prev.certAttempts],
+        certAttempts: [record, ...prev.certAttempts].slice(0, 100),
         ops: {
           ...prevOps,
           missedCertQuestionIds: mergedMissed
@@ -181,6 +196,7 @@ export default function App() {
   };
 
   const handleCompleteShift = (scorePercent: number) => {
+    const safeScore = clampPercent(scorePercent);
     setProgress((prev) => {
       const prevOps = prev.ops || DEFAULT_OPS;
       return {
@@ -190,8 +206,8 @@ export default function App() {
           shiftsCompleted: prevOps.shiftsCompleted + 1,
           bestShiftScore:
             prevOps.bestShiftScore === null
-              ? scorePercent
-              : Math.max(prevOps.bestShiftScore, scorePercent)
+              ? safeScore
+              : Math.max(prevOps.bestShiftScore, safeScore)
         }
       };
     });
@@ -212,6 +228,7 @@ export default function App() {
   };
 
   const handleCompleteInterview = (scorePercent: number) => {
+    const safeScore = clampPercent(scorePercent);
     setProgress((prev) => {
       const prevOps = prev.ops || DEFAULT_OPS;
       return {
@@ -221,8 +238,8 @@ export default function App() {
           interviewsCompleted: prevOps.interviewsCompleted + 1,
           bestInterviewScore:
             prevOps.bestInterviewScore === null
-              ? scorePercent
-              : Math.max(prevOps.bestInterviewScore, scorePercent)
+              ? safeScore
+              : Math.max(prevOps.bestInterviewScore, safeScore)
         }
       };
     });
@@ -245,6 +262,7 @@ export default function App() {
   };
 
   const handleResetProgress = () => {
+    clearSafeProgress();
     setProgress(DEFAULT_PROGRESS);
     setSelectedModuleId(null);
     setActiveTab('parcours');
@@ -366,12 +384,24 @@ export default function App() {
             onOpenTerrain={() => handleNavigate('terrain')}
           />
         )}
+
+        {activeTab === 'securite' && (
+          <SecurityPortalView
+            session={session}
+            onSessionChange={setSession}
+            onAfterLoginSync={syncProgressFromServer}
+          />
+        )}
       </main>
 
       <footer className="border-t border-slate-800/80 py-6 mt-12">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-wrap items-center justify-between gap-4 text-xs text-slate-500">
           <span>Bastion SOC — Académie opérationnelle Analyste SOC L1 &amp; L2</span>
-          <span>Progression sauvegardée localement sur cet appareil</span>
+          <span>
+            {session.authenticated && session.user
+              ? `Connecté : ${session.user.displayName} (synchronisé en base sécurisée)`
+              : 'Progression sauvegardée localement · Connectez-vous pour synchroniser'}
+          </span>
         </div>
       </footer>
     </div>

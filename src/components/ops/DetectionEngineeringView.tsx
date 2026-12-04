@@ -32,8 +32,23 @@ export const DetectionEngineeringView: React.FC<DetectionEngineeringViewProps> =
     setTestResult(null);
   };
 
+  const MAX_RULE_LENGTH = 4000;
+
+  const stripRuleComments = (source: string, language: string): string => {
+    return source
+      .split('\n')
+      .map((line) => {
+        if (language === 'Sigma') {
+          return line.replace(/(^|\s)#.*$/, '');
+        }
+        return line.replace(/\/\/.*$/, '');
+      })
+      .join('\n');
+  };
+
   const handleRunRule = () => {
-    const lower = currentCode.toLowerCase();
+    const activeCode = stripRuleComments(currentCode.slice(0, MAX_RULE_LENGTH), challenge.language);
+    const lower = activeCode.toLowerCase();
     const missingTokens = challenge.requiredTokens.filter(
       (tok) => !lower.includes(tok.toLowerCase())
     );
@@ -141,9 +156,13 @@ export const DetectionEngineeringView: React.FC<DetectionEngineeringViewProps> =
             </div>
             <textarea
               rows={7}
+              maxLength={MAX_RULE_LENGTH}
               value={currentCode}
               onChange={(e) =>
-                setCodeByChallenge((prev) => ({ ...prev, [challenge.id]: e.target.value }))
+                setCodeByChallenge((prev) => ({
+                  ...prev,
+                  [challenge.id]: e.target.value.slice(0, MAX_RULE_LENGTH)
+                }))
               }
               spellCheck={false}
               className="w-full p-4 bg-transparent text-xs sm:text-[13px] font-mono text-sky-100 leading-relaxed focus:outline-none resize-y"

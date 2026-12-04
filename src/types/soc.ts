@@ -321,7 +321,7 @@ export interface SocModule {
   lab: LabConfig;
 }
 
-export type CertProvider = 'Microsoft' | 'AWS' | 'CompTIA' | 'Google Cloud' | 'OffSec' | 'EC-Council' | 'ISC2';
+export type CertProvider = 'Microsoft' | 'AWS' | 'CompTIA' | 'Google Cloud' | 'OffSec' | 'EC-Council' | 'ISC2' | 'PECB';
 
 export interface CertQuestion {
   id: string;
