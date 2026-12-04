@@ -3,6 +3,12 @@ import { CheckCircle2, Lock, RotateCcw, Award } from 'lucide-react';
 import { SocModule, CertificationTrack, TraineeProgress, OpsProgress } from '../types/soc';
 import { DETECTION_CHALLENGES, FLASHCARD_DECK } from '../data/socOpsData';
 import { MentorBriefing } from './MentorBriefing';
+import { CompetencyRadarSection } from './CompetencyRadarSection';
+import {
+  INCIDENT_TICKET_SCENARIOS,
+  PURPLE_TEAM_SCENARIOS,
+  THREAT_HUNT_SCENARIOS
+} from '../data/advancedSocData';
 
 interface LogbookViewProps {
   modules: SocModule[];
@@ -119,21 +125,39 @@ export const LogbookView: React.FC<LogbookViewProps> = ({
 
       {/* Terrain SOC Operational Readiness Strip */}
       <div className="bg-[#111827] border border-slate-800 rounded-xl p-5 flex flex-wrap items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-x-8 gap-y-2 text-xs">
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs">
           <div>
-            <span className="text-slate-400">Meilleur score Garde de Nuit : </span>
+            <span className="text-slate-400">Garde de Nuit : </span>
             <strong className="font-mono text-slate-100 tabular-nums">
               {opsProgress.bestShiftScore !== null ? `${opsProgress.bestShiftScore}%` : 'Non évalué'}
             </strong>
           </div>
           <div>
-            <span className="text-slate-400">Entretien Technique SOC : </span>
+            <span className="text-slate-400">Rapports d’incident : </span>
             <strong className="font-mono text-slate-100 tabular-nums">
-              {opsProgress.bestInterviewScore !== null ? `${opsProgress.bestInterviewScore}%` : 'Non évalué'}
+              {(opsProgress.passedTicketIds || []).length}/{INCIDENT_TICKET_SCENARIOS.length}
             </strong>
           </div>
           <div>
-            <span className="text-slate-400">Flashcards maîtrisées : </span>
+            <span className="text-slate-400">Purple Team : </span>
+            <strong className="font-mono text-slate-100 tabular-nums">
+              {(opsProgress.completedPurpleIds || []).length}/{PURPLE_TEAM_SCENARIOS.length}
+            </strong>
+          </div>
+          <div>
+            <span className="text-slate-400">Threat Hunting : </span>
+            <strong className="font-mono text-slate-100 tabular-nums">
+              {(opsProgress.passedHuntIds || []).length}/{THREAT_HUNT_SCENARIOS.length}
+            </strong>
+          </div>
+          <div>
+            <span className="text-slate-400">Labos OSCP/CEH/ISO : </span>
+            <strong className="font-mono text-slate-100 tabular-nums">
+              {(opsProgress.passedCertLabIds || []).length}/3
+            </strong>
+          </div>
+          <div>
+            <span className="text-slate-400">Flashcards : </span>
             <strong className="font-mono text-slate-100 tabular-nums">
               {opsProgress.masteredFlashcardIds.length} / {FLASHCARD_DECK.length + opsProgress.missedCertQuestionIds.length}
             </strong>
@@ -147,6 +171,13 @@ export const LogbookView: React.FC<LogbookViewProps> = ({
           Ouvrir Terrain SOC
         </button>
       </div>
+
+      {/* Idea 4: 6-Axis Competency Radar, Readiness Index & 30/60/90 Roadmap */}
+      <CompetencyRadarSection
+        modules={modules}
+        progress={progress}
+        opsProgress={opsProgress}
+      />
 
       <MentorBriefing
         title="Évaluation du tuteur"

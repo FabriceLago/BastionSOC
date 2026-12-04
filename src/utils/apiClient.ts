@@ -3,6 +3,7 @@ export interface AuthUser {
   email: string;
   displayName: string;
   role: 'trainee' | 'admin';
+  totpEnabled?: boolean;
   createdAt: string;
 }
 
@@ -12,6 +13,22 @@ export interface AuthSessionState {
   adminClaimed: boolean;
   envAdminPasscodeConfigured: boolean;
   serverAvailable: boolean;
+}
+
+export interface ActiveSessionRecord {
+  id: string;
+  ipAddress: string;
+  userAgent: string;
+  createdAt: string;
+  expiresAt: string;
+  isCurrent: boolean;
+}
+
+export interface TwoFactorSetupPayload {
+  secret: string;
+  otpauthUri: string;
+  issuer: string;
+  account: string;
 }
 
 export interface EvidenceUploadRecord {
@@ -163,23 +180,39 @@ export async function registerAccount(payload: {
 export async function loginAccount(payload: {
   email: string;
   password: string;
-}): Promise<AuthSessionState> {
+  totpCode?: string;
+}): Promise<
+  | { requiresTwoFactor: true; message: string }
+  | { requiresTwoFactor: false; session: AuthSessionState }
+> {
   const res = await apiRequest<{
     authenticated: boolean;
-    user: AuthUser;
-    csrfToken: string;
-    sessionToken: string;
-    adminClaimed: boolean;
-    envAdminPasscodeConfigured: boolean;
+    requiresTwoFactor?: boolean;
+    message?: string;
+    user?: AuthUser;
+    csrfToken?: string;
+    sessionToken?: string;
+    adminClaimed?: boolean;
+    envAdminPasscodeConfigured?: boolean;
   }>('/api/auth/login', { method: 'POST', body: payload });
 
-  setSessionTokens(res.csrfToken, res.sessionToken);
+  if (res.requiresTwoFactor) {
+    return {
+      requiresTwoFactor: true,
+      message: res.message || 'Code 2FA TOTP à 6 chiffres ou code de secours requis.'
+    };
+  }
+
+  setSessionTokens(res.csrfToken ?? null, res.sessionToken ?? null);
   return {
-    authenticated: res.authenticated,
-    user: res.user,
-    adminClaimed: res.adminClaimed,
-    envAdminPasscodeConfigured: res.envAdminPasscodeConfigured,
-    serverAvailable: true
+    requiresTwoFactor: false,
+    session: {
+      authenticated: res.authenticated,
+      user: res.user ?? null,
+      adminClaimed: Boolean(res.adminClaimed),
+      envAdminPasscodeConfigured: Boolean(res.envAdminPasscodeConfigured),
+      serverAvailable: true
+    }
   };
 }
 
@@ -239,4 +272,37 @@ export async function fetchAdminOverview(): Promise<AdminOverviewData> {
 
 export async function fetchAdminSecurityEvents(): Promise<{ events: SecurityEventRecord[] }> {
   return apiRequest('/api/admin/security-events');
+}
+
+export async function setupTwoFactor(): Promise<TwoFactorSetupPayload> {
+  return apiRequest('/api/auth/2fa/setup', { method: 'POST' });
+}
+
+export async function enableTwoFactor(code: string): Promise<{
+  ok: boolean;
+  user: AuthUser;
+  recoveryCodes: string[];
+}> {
+  return apiRequest('/api/auth/2fa/enable', { method: 'POST', body: { code } });
+}
+
+export async function disableTwoFactor(
+  password: string,
+  code: string
+): Promise<{ ok: boolean; user: AuthUser }> {
+  return apiRequest('/api/auth/2fa/disable', { method: 'POST', body: { password, code } });
+}
+
+export async function fetchActiveSessions(): Promise<{ sessions: ActiveSessionRecord[] }> {
+  return apiRequest('/api/auth/sessions');
+}
+
+export async function revokeSession(
+  sessionId: string
+): Promise<{ ok: boolean; revokedCurrent: boolean }> {
+  return apiRequest(`/api/auth/sessions/${encodeURIComponent(sessionId)}`, { method: 'DELETE' });
+}
+
+export async function revokeOtherSessions(): Promise<{ ok: boolean; revokedCount: number }> {
+  return apiRequest('/api/auth/sessions/revoke-others', { method: 'POST' });
 }

@@ -19,10 +19,16 @@ import {
   RESET_TOKEN_TTL_MS,
   SESSION_COOKIE_NAME,
   SESSION_TTL_MS,
+  buildOtpAuthUri,
   buildSessionCookie,
+  decryptSecret,
+  encryptSecret,
   generateOpaqueToken,
+  generateRecoveryCodes,
+  generateTotpSecret,
   hashPassword,
   normalizeEmail,
+  normalizeRecoveryCode,
   parseCookieHeader,
   resolveConfinedPath,
   sanitizeDisplayName,
@@ -30,7 +36,8 @@ import {
   timingSafeStringEqual,
   validateEvidenceFile,
   validatePasswordStrength,
-  verifyPassword
+  verifyPassword,
+  verifyTotpCode
 } from './server/security.ts';
 
 const rootDir = path.dirname(fileURLToPath(import.meta.url));
@@ -127,6 +134,7 @@ function resolveSession(req: Request): AuthContext | null {
          s.user_agent AS s_user_agent, s.expires_at AS s_expires_at, s.created_at AS s_created_at,
          u.id AS u_id, u.email AS u_email, u.display_name AS u_display_name,
          u.password_hash AS u_password_hash, u.role AS u_role,
+         u.totp_secret_enc AS u_totp_secret_enc, u.totp_enabled AS u_totp_enabled,
          u.failed_login_attempts AS u_failed_login_attempts,
          u.locked_until AS u_locked_until, u.created_at AS u_created_at, u.updated_at AS u_updated_at
        FROM sessions s
@@ -154,6 +162,8 @@ function resolveSession(req: Request): AuthContext | null {
       display_name: String(row.u_display_name),
       password_hash: String(row.u_password_hash),
       role: row.u_role === 'admin' ? 'admin' : 'trainee',
+      totp_secret_enc: row.u_totp_secret_enc ? String(row.u_totp_secret_enc) : null,
+      totp_enabled: Number(row.u_totp_enabled || 0),
       failed_login_attempts: Number(row.u_failed_login_attempts || 0),
       locked_until: row.u_locked_until === null ? null : Number(row.u_locked_until),
       created_at: String(row.u_created_at),
@@ -202,8 +212,41 @@ function serializePublicUser(u: DbUser) {
     email: u.email,
     displayName: u.display_name,
     role: u.role,
+    totpEnabled: Boolean(u.totp_enabled),
     createdAt: u.created_at
   };
+}
+
+function verifyUserSecondFactor(user: DbUser, submittedCode: string): { ok: boolean; method: 'totp' | 'recovery' | null } {
+  const trimmed = submittedCode.trim();
+  if (!trimmed || trimmed.length > 32) return { ok: false, method: null };
+
+  if (user.totp_secret_enc) {
+    const secret = decryptSecret(user.totp_secret_enc, SESSION_SIGNING_KEY);
+    if (secret && verifyTotpCode(secret, trimmed, 1)) {
+      return { ok: true, method: 'totp' };
+    }
+  }
+
+  // Fallback: single-use recovery code
+  const normalized = normalizeRecoveryCode(trimmed);
+  if (normalized.length === 8) {
+    const unusedRows = db
+      .prepare('SELECT id, code_hash FROM user_recovery_codes WHERE user_id = ? AND used_at IS NULL')
+      .all(user.id) as Array<{ id: string; code_hash: string }>;
+
+    for (const row of unusedRows) {
+      if (verifyPassword(normalized, row.code_hash)) {
+        db.prepare('UPDATE user_recovery_codes SET used_at = ? WHERE id = ?').run(
+          new Date().toISOString(),
+          row.id
+        );
+        return { ok: true, method: 'recovery' };
+      }
+    }
+  }
+
+  return { ok: false, method: null };
 }
 
 export async function createServer() {
@@ -567,6 +610,40 @@ export async function createServer() {
       return res.status(401).json({ error: 'Email ou mot de passe incorrect.' });
     }
 
+    // Enforce 2FA TOTP or recovery code when enabled on the account
+    if (user.totp_enabled === 1 && user.totp_secret_enc) {
+      const totpCode = typeof req.body?.totpCode === 'string' ? req.body.totpCode.trim() : '';
+      if (!totpCode) {
+        return res.json({
+          authenticated: false,
+          requiresTwoFactor: true,
+          message: 'Double facteur actif : saisissez votre code TOTP à 6 chiffres ou un code de secours.'
+        });
+      }
+
+      const secondFactor = verifyUserSecondFactor(user, totpCode);
+      if (!secondFactor.ok) {
+        const nextFails = (user.failed_login_attempts || 0) + 1;
+        const shouldLock = nextFails >= 5;
+        const lockedUntil = shouldLock ? now + 15 * 60_000 : null;
+        db.prepare('UPDATE users SET failed_login_attempts = ?, locked_until = ?, updated_at = ? WHERE id = ?').run(
+          nextFails,
+          lockedUntil,
+          new Date(now).toISOString(),
+          user.id
+        );
+        logSecurityEvent({
+          eventType: 'LOGIN_2FA_FAILED',
+          severity: 'HIGH',
+          ip: getClientIp(req),
+          userId: user.id,
+          path: req.originalUrl,
+          details: `Code 2FA/secours invalide pour ${email} (tentative ${nextFails}/5).`
+        });
+        return res.status(401).json({ error: 'Code 2FA ou code de secours invalide.' });
+      }
+    }
+
     // Reset failed counters on successful auth
     db.prepare('UPDATE users SET failed_login_attempts = 0, locked_until = NULL, updated_at = ? WHERE id = ?').run(
       new Date(now).toISOString(),
@@ -581,7 +658,7 @@ export async function createServer() {
       ip: getClientIp(req),
       userId: user.id,
       path: req.originalUrl,
-      details: `Connexion réussie (${email}, rôle=${user.role}).`
+      details: `Connexion réussie (${email}, rôle=${user.role}, 2FA=${user.totp_enabled ? 'ON' : 'OFF'}).`
     });
 
     return res.json({
@@ -600,6 +677,208 @@ export async function createServer() {
     }
     res.setHeader('Set-Cookie', buildSessionCookie('', isRequestHttps(req), 0));
     return res.json({ ok: true });
+  });
+
+  // ==================== 2FA TOTP & RECOVERY CODES ====================
+
+  app.post('/api/auth/2fa/setup', requireAuth, (req: AuthedRequest, res) => {
+    const user = req.auth!.user;
+    if (user.totp_enabled === 1) {
+      return res.status(400).json({ error: 'Le double facteur (2FA) est déjà activé sur ce compte.' });
+    }
+
+    const secret = generateTotpSecret();
+    const encrypted = encryptSecret(secret, SESSION_SIGNING_KEY);
+    db.prepare('UPDATE users SET totp_secret_enc = ?, updated_at = ? WHERE id = ?').run(
+      encrypted,
+      new Date().toISOString(),
+      user.id
+    );
+
+    return res.json({
+      secret,
+      otpauthUri: buildOtpAuthUri('BastionSOC', user.email, secret),
+      issuer: 'BastionSOC',
+      account: user.email
+    });
+  });
+
+  app.post('/api/auth/2fa/enable', requireAuth, applyStrictAuthRateLimit, (req: AuthedRequest, res) => {
+    const user = req.auth!.user;
+    const code = typeof req.body?.code === 'string' ? req.body.code.trim() : '';
+
+    if (user.totp_enabled === 1) {
+      return res.status(400).json({ error: 'Le double facteur (2FA) est déjà activé.' });
+    }
+    if (!user.totp_secret_enc) {
+      return res.status(400).json({ error: 'Initialisez d’abord la clé 2FA avant de valider le code.' });
+    }
+
+    const secret = decryptSecret(user.totp_secret_enc, SESSION_SIGNING_KEY);
+    if (!secret || !verifyTotpCode(secret, code, 1)) {
+      logSecurityEvent({
+        eventType: 'TWO_FACTOR_ENABLE_FAILED',
+        severity: 'MEDIUM',
+        ip: getClientIp(req),
+        userId: user.id,
+        path: req.originalUrl,
+        details: `Code TOTP invalide lors de l’activation 2FA (${user.email}).`
+      });
+      return res.status(400).json({ error: 'Code TOTP à 6 chiffres invalide. Vérifiez l’heure de votre appareil.' });
+    }
+
+    const nowIso = new Date().toISOString();
+    const recoveryCodes = generateRecoveryCodes(8);
+
+    db.prepare('UPDATE users SET totp_enabled = 1, updated_at = ? WHERE id = ?').run(nowIso, user.id);
+    db.prepare('DELETE FROM user_recovery_codes WHERE user_id = ?').run(user.id);
+
+    const insertCode = db.prepare(
+      `INSERT INTO user_recovery_codes (id, user_id, code_hash, used_at, created_at)
+       VALUES (?, ?, ?, NULL, ?)`
+    );
+    for (const rc of recoveryCodes) {
+      insertCode.run(crypto.randomUUID(), user.id, hashPassword(normalizeRecoveryCode(rc)), nowIso);
+    }
+
+    const updated = db.prepare('SELECT * FROM users WHERE id = ?').get(user.id) as unknown as DbUser;
+
+    logSecurityEvent({
+      eventType: 'TWO_FACTOR_ENABLED',
+      severity: 'INFO',
+      ip: getClientIp(req),
+      userId: user.id,
+      path: req.originalUrl,
+      details: `Double facteur TOTP activé avec 8 codes de secours hachés (${user.email}).`
+    });
+
+    return res.json({
+      ok: true,
+      user: serializePublicUser(updated),
+      recoveryCodes
+    });
+  });
+
+  app.post('/api/auth/2fa/disable', requireAuth, applyStrictAuthRateLimit, (req: AuthedRequest, res) => {
+    const user = req.auth!.user;
+    const password = typeof req.body?.password === 'string' ? req.body.password : '';
+    const code = typeof req.body?.code === 'string' ? req.body.code.trim() : '';
+
+    if (user.totp_enabled !== 1) {
+      return res.status(400).json({ error: 'Le double facteur n’est pas activé sur ce compte.' });
+    }
+    if (!verifyPassword(password, user.password_hash)) {
+      return res.status(401).json({ error: 'Mot de passe actuel incorrect.' });
+    }
+    const secondFactor = verifyUserSecondFactor(user, code);
+    if (!secondFactor.ok) {
+      return res.status(401).json({ error: 'Code TOTP ou code de secours invalide.' });
+    }
+
+    const nowIso = new Date().toISOString();
+    db.prepare('UPDATE users SET totp_enabled = 0, totp_secret_enc = NULL, updated_at = ? WHERE id = ?').run(
+      nowIso,
+      user.id
+    );
+    db.prepare('DELETE FROM user_recovery_codes WHERE user_id = ?').run(user.id);
+
+    const updated = db.prepare('SELECT * FROM users WHERE id = ?').get(user.id) as unknown as DbUser;
+
+    logSecurityEvent({
+      eventType: 'TWO_FACTOR_DISABLED',
+      severity: 'MEDIUM',
+      ip: getClientIp(req),
+      userId: user.id,
+      path: req.originalUrl,
+      details: `Double facteur TOTP désactivé par l’utilisateur (${user.email}).`
+    });
+
+    return res.json({
+      ok: true,
+      user: serializePublicUser(updated)
+    });
+  });
+
+  // ==================== ACTIVE SESSION MANAGEMENT ====================
+
+  app.get('/api/auth/sessions', requireAuth, (req: AuthedRequest, res) => {
+    purgeExpiredTokens();
+    const rows = db
+      .prepare(
+        `SELECT id, ip_address, user_agent, expires_at, created_at
+         FROM sessions
+         WHERE user_id = ? AND expires_at > ?
+         ORDER BY created_at DESC`
+      )
+      .all(req.auth!.user.id, Date.now()) as Array<{
+      id: string;
+      ip_address: string;
+      user_agent: string;
+      expires_at: number;
+      created_at: string;
+    }>;
+
+    const currentSessionId = req.auth!.session.id;
+    return res.json({
+      sessions: rows.map((s) => ({
+        id: s.id,
+        ipAddress: s.ip_address,
+        userAgent: s.user_agent,
+        createdAt: s.created_at,
+        expiresAt: new Date(s.expires_at).toISOString(),
+        isCurrent: s.id === currentSessionId
+      }))
+    });
+  });
+
+  app.delete('/api/auth/sessions/:sessionId', requireAuth, (req: AuthedRequest, res) => {
+    const sessionId = typeof req.params.sessionId === 'string' ? req.params.sessionId.trim() : '';
+    if (!sessionId || sessionId.length > 64) {
+      return res.status(400).json({ error: 'Identifiant de session invalide.' });
+    }
+
+    // Strict ownership enforcement (prevents revoking another user's session)
+    const result = db
+      .prepare('DELETE FROM sessions WHERE id = ? AND user_id = ?')
+      .run(sessionId, req.auth!.user.id);
+
+    if (Number(result.changes || 0) === 0) {
+      return res.status(404).json({ error: 'Session introuvable ou déjà expirée.' });
+    }
+
+    const revokedCurrent = sessionId === req.auth!.session.id;
+    if (revokedCurrent) {
+      res.setHeader('Set-Cookie', buildSessionCookie('', isRequestHttps(req), 0));
+    }
+
+    logSecurityEvent({
+      eventType: 'SESSION_REVOKED',
+      severity: 'INFO',
+      ip: getClientIp(req),
+      userId: req.auth!.user.id,
+      path: req.originalUrl,
+      details: `Session ${sessionId.slice(0, 8)}… révoquée (${revokedCurrent ? 'session courante' : 'à distance'}).`
+    });
+
+    return res.json({ ok: true, revokedCurrent });
+  });
+
+  app.post('/api/auth/sessions/revoke-others', requireAuth, (req: AuthedRequest, res) => {
+    const result = db
+      .prepare('DELETE FROM sessions WHERE user_id = ? AND id != ?')
+      .run(req.auth!.user.id, req.auth!.session.id);
+
+    const revokedCount = Number(result.changes || 0);
+    logSecurityEvent({
+      eventType: 'OTHER_SESSIONS_REVOKED',
+      severity: 'MEDIUM',
+      ip: getClientIp(req),
+      userId: req.auth!.user.id,
+      path: req.originalUrl,
+      details: `${revokedCount} autre(s) session(s) active(s) révoquée(s) à distance.`
+    });
+
+    return res.json({ ok: true, revokedCount });
   });
 
   // Expiring single-use password reset token (15 minutes TTL)

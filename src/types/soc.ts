@@ -421,6 +421,142 @@ export interface CertAttemptRecord {
   missedQuestionIds?: string[];
 }
 
+export interface IncidentTicketScenario {
+  id: string;
+  incidentCode: string;
+  title: string;
+  audience: 'Escalade SOC L2' | 'Briefing RSSI / Direction';
+  rawCaseContext: string;
+  rawEvidenceLines: string[];
+  expectedSeverity: 'MEDIUM' | 'HIGH' | 'CRITICAL';
+  expectedAssets: string[];
+  expectedDefangedIocs: string[];
+  requiredCriteria: Array<{
+    id: string;
+    label: string;
+    patterns: string[];
+  }>;
+  modelReportMarkdown: string;
+  mentorDebrief: string;
+}
+
+export interface PurpleTeamStep {
+  stepNumber: number;
+  stage: string;
+  mitreId: string;
+  mitreName: string;
+  redTeamTool: string;
+  redTeamCommand: string;
+  redTeamIntent: string;
+  blueTeamSource: string;
+  blueTeamLog: string;
+  sigmaRule: string;
+  defenseCheckQuestion: string;
+  defenseCheckOptions: string[];
+  defenseCheckCorrectIndex: number;
+  defenseCheckExplanation: string;
+}
+
+export interface PurpleTeamScenario {
+  id: string;
+  title: string;
+  subtitle: string;
+  targetCerts: string[];
+  steps: PurpleTeamStep[];
+}
+
+export interface OscpPrivescLabData {
+  id: string;
+  certBadge: string;
+  title: string;
+  brief: string;
+  hostname: string;
+  username: string;
+  commandsHint: string[];
+  commands: Record<string, string>;
+  exploitPatterns: Array<{
+    match: string;
+    output: string;
+  }>;
+  expectedFlag: string;
+  expectedVector: string[];
+  remediationQuestion: {
+    prompt: string;
+    options: string[];
+    correctIndex: number;
+    explanation: string;
+  };
+}
+
+export interface CehNmapLabData {
+  id: string;
+  certBadge: string;
+  title: string;
+  brief: string;
+  scanCommand: string;
+  rawNmapOutput: string;
+  findings: Array<{
+    id: string;
+    portLabel: string;
+    service: string;
+    correctRisk: 'CRITIQUE' | 'MOYEN' | 'FAIBLE';
+    rationale: string;
+  }>;
+  questions: Array<{
+    id: string;
+    prompt: string;
+    options: string[];
+    correctIndex: number;
+    explanation: string;
+  }>;
+}
+
+export interface IsoAuditLabData {
+  id: string;
+  certBadge: string;
+  title: string;
+  brief: string;
+  organizationContext: string;
+  auditItems: Array<{
+    id: string;
+    title: string;
+    evidence: string;
+    referenceControl: string;
+    expectedVerdict: 'NC Majeure' | 'NC Mineure' | 'Observation' | 'Conforme';
+    explanation: string;
+  }>;
+}
+
+export interface ThreatHuntLog {
+  id: string;
+  timestamp: string;
+  source: 'Sysmon' | 'DNS' | 'Proxy' | 'Auth' | 'CloudTrail';
+  host: string;
+  user: string;
+  summary: string;
+  raw: string;
+  isMalicious?: boolean;
+}
+
+export interface ThreatHuntScenario {
+  id: string;
+  title: string;
+  difficulty: 'SOC L1/L2' | 'SOC L2';
+  timeframe: string;
+  brief: string;
+  hypotheses: Array<{
+    id: string;
+    mitreId: string;
+    title: string;
+    description: string;
+    isCorrect: boolean;
+  }>;
+  logs: ThreatHuntLog[];
+  expectedHost: string;
+  expectedIndicators: string[];
+  mentorDebrief: string;
+}
+
 export interface OpsProgress {
   bestShiftScore: number | null;
   shiftsCompleted: number;
@@ -429,6 +565,10 @@ export interface OpsProgress {
   interviewsCompleted: number;
   masteredFlashcardIds: string[];
   missedCertQuestionIds: string[];
+  passedTicketIds: string[];
+  completedPurpleIds: string[];
+  passedCertLabIds: string[];
+  passedHuntIds: string[];
 }
 
 export interface TraineeProgress {
@@ -436,3 +576,4 @@ export interface TraineeProgress {
   certAttempts: CertAttemptRecord[];
   ops?: OpsProgress;
 }
+

@@ -1,6 +1,14 @@
 import { SOC_CURRICULUM } from '../data/curriculum';
 import { CERTIFICATION_TRACKS } from '../data/certifications';
 import { DETECTION_CHALLENGES, FLASHCARD_DECK } from '../data/socOpsData';
+import {
+  INCIDENT_TICKET_SCENARIOS,
+  PURPLE_TEAM_SCENARIOS,
+  OSCP_PRIVESC_LAB,
+  CEH_NMAP_LAB,
+  ISO_AUDIT_LAB,
+  THREAT_HUNT_SCENARIOS
+} from '../data/advancedSocData';
 import { CertAttemptRecord, ModuleProgress, OpsProgress, TraineeProgress } from '../types/soc';
 
 export const STORAGE_KEY = 'bastion_soc_progress_v1';
@@ -15,7 +23,11 @@ export const DEFAULT_OPS: OpsProgress = {
   bestInterviewScore: null,
   interviewsCompleted: 0,
   masteredFlashcardIds: [],
-  missedCertQuestionIds: []
+  missedCertQuestionIds: [],
+  passedTicketIds: [],
+  completedPurpleIds: [],
+  passedCertLabIds: [],
+  passedHuntIds: []
 };
 
 export const DEFAULT_PROGRESS: TraineeProgress = {
@@ -34,6 +46,10 @@ const VALID_FLASHCARD_IDS = new Set([
   ...FLASHCARD_DECK.map((f) => f.id),
   ...Array.from(VALID_CERT_QUESTION_IDS, (qId) => `err-${qId}`)
 ]);
+const VALID_TICKET_IDS = new Set(INCIDENT_TICKET_SCENARIOS.map((t) => t.id));
+const VALID_PURPLE_IDS = new Set(PURPLE_TEAM_SCENARIOS.map((p) => p.id));
+const VALID_CERT_LAB_IDS = new Set([OSCP_PRIVESC_LAB.id, CEH_NMAP_LAB.id, ISO_AUDIT_LAB.id]);
+const VALID_HUNT_IDS = new Set(THREAT_HUNT_SCENARIOS.map((h) => h.id));
 
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
@@ -187,7 +203,11 @@ function sanitizeOps(rawOps: unknown): OpsProgress {
       rawOps.missedCertQuestionIds,
       VALID_CERT_QUESTION_IDS,
       500
-    )
+    ),
+    passedTicketIds: sanitizeStringArray(rawOps.passedTicketIds, VALID_TICKET_IDS, 100),
+    completedPurpleIds: sanitizeStringArray(rawOps.completedPurpleIds, VALID_PURPLE_IDS, 100),
+    passedCertLabIds: sanitizeStringArray(rawOps.passedCertLabIds, VALID_CERT_LAB_IDS, 100),
+    passedHuntIds: sanitizeStringArray(rawOps.passedHuntIds, VALID_HUNT_IDS, 100)
   };
 }
 

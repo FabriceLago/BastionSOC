@@ -31,11 +31,23 @@ db.exec(`
     display_name TEXT NOT NULL,
     password_hash TEXT NOT NULL,
     role TEXT NOT NULL DEFAULT 'trainee' CHECK(role IN ('trainee', 'admin')),
+    totp_secret_enc TEXT,
+    totp_enabled INTEGER NOT NULL DEFAULT 0,
     failed_login_attempts INTEGER NOT NULL DEFAULT 0,
     locked_until INTEGER,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
   );
+
+  CREATE TABLE IF NOT EXISTS user_recovery_codes (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    code_hash TEXT NOT NULL,
+    used_at TEXT,
+    created_at TEXT NOT NULL
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_recovery_codes_user_id ON user_recovery_codes(user_id);
 
   CREATE TABLE IF NOT EXISTS sessions (
     id TEXT PRIMARY KEY,
@@ -102,12 +114,28 @@ db.exec(`
   );
 `);
 
+// Safe idempotent migration for pre-existing databases created before 2FA columns
+try {
+  const userCols = db.prepare('PRAGMA table_info(users)').all() as Array<{ name: string }>;
+  const colNames = new Set(userCols.map((c) => c.name));
+  if (!colNames.has('totp_secret_enc')) {
+    db.exec('ALTER TABLE users ADD COLUMN totp_secret_enc TEXT');
+  }
+  if (!colNames.has('totp_enabled')) {
+    db.exec('ALTER TABLE users ADD COLUMN totp_enabled INTEGER NOT NULL DEFAULT 0');
+  }
+} catch {
+  // Ignore if columns already exist
+}
+
 export interface DbUser {
   id: string;
   email: string;
   display_name: string;
   password_hash: string;
   role: 'trainee' | 'admin';
+  totp_secret_enc: string | null;
+  totp_enabled: number;
   failed_login_attempts: number;
   locked_until: number | null;
   created_at: string;

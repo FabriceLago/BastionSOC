@@ -261,6 +261,54 @@ export default function App() {
     });
   };
 
+  const handlePassTicket = (ticketId: string) => {
+    setProgress((prev) => {
+      const prevOps = prev.ops || DEFAULT_OPS;
+      const current = prevOps.passedTicketIds || [];
+      if (current.includes(ticketId)) return prev;
+      return {
+        ...prev,
+        ops: { ...prevOps, passedTicketIds: [...current, ticketId] }
+      };
+    });
+  };
+
+  const handleCompletePurple = (scenarioId: string) => {
+    setProgress((prev) => {
+      const prevOps = prev.ops || DEFAULT_OPS;
+      const current = prevOps.completedPurpleIds || [];
+      if (current.includes(scenarioId)) return prev;
+      return {
+        ...prev,
+        ops: { ...prevOps, completedPurpleIds: [...current, scenarioId] }
+      };
+    });
+  };
+
+  const handlePassCertLab = (labId: string) => {
+    setProgress((prev) => {
+      const prevOps = prev.ops || DEFAULT_OPS;
+      const current = prevOps.passedCertLabIds || [];
+      if (current.includes(labId)) return prev;
+      return {
+        ...prev,
+        ops: { ...prevOps, passedCertLabIds: [...current, labId] }
+      };
+    });
+  };
+
+  const handlePassHunt = (huntId: string) => {
+    setProgress((prev) => {
+      const prevOps = prev.ops || DEFAULT_OPS;
+      const current = prevOps.passedHuntIds || [];
+      if (current.includes(huntId)) return prev;
+      return {
+        ...prev,
+        ops: { ...prevOps, passedHuntIds: [...current, huntId] }
+      };
+    });
+  };
+
   const handleResetProgress = () => {
     clearSafeProgress();
     setProgress(DEFAULT_PROGRESS);
@@ -361,6 +409,10 @@ export default function App() {
             onPassDetection={handlePassDetection}
             onCompleteInterview={handleCompleteInterview}
             onToggleFlashcard={handleToggleFlashcard}
+            onPassTicket={handlePassTicket}
+            onCompletePurple={handleCompletePurple}
+            onPassCertLab={handlePassCertLab}
+            onPassHunt={handlePassHunt}
           />
         )}
 

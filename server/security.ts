@@ -284,3 +284,138 @@ export class MemoryRateLimiter {
     };
   }
 }
+
+// ==================== RFC 6238 TOTP (2FA) & AES-256-GCM AT-REST ENCRYPTION ====================
+
+const BASE32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+
+export function base32Encode(buffer: Buffer): string {
+  let bits = 0;
+  let value = 0;
+  let output = '';
+  for (const byte of buffer) {
+    value = (value << 8) | byte;
+    bits += 8;
+    while (bits >= 5) {
+      output += BASE32_ALPHABET[(value >>> (bits - 5)) & 31];
+      bits -= 5;
+    }
+  }
+  if (bits > 0) {
+    output += BASE32_ALPHABET[(value << (5 - bits)) & 31];
+  }
+  return output;
+}
+
+export function base32Decode(input: string): Buffer {
+  const cleaned = input.toUpperCase().replace(/[^A-Z2-7]/g, '');
+  let bits = 0;
+  let value = 0;
+  const bytes: number[] = [];
+  for (const char of cleaned) {
+    const idx = BASE32_ALPHABET.indexOf(char);
+    if (idx === -1) continue;
+    value = (value << 5) | idx;
+    bits += 5;
+    if (bits >= 8) {
+      bytes.push((value >>> (bits - 8)) & 0xff);
+      bits -= 8;
+    }
+  }
+  return Buffer.from(bytes);
+}
+
+export function generateTotpSecret(): string {
+  return base32Encode(crypto.randomBytes(20));
+}
+
+export function generateTotpCode(base32Secret: string, timestampMs = Date.now(), stepSec = 30): string {
+  const key = base32Decode(base32Secret);
+  const counter = Math.floor(timestampMs / 1000 / stepSec);
+  const counterBuf = Buffer.alloc(8);
+  counterBuf.writeBigUInt64BE(BigInt(counter));
+  const hmac = crypto.createHmac('sha1', key).update(counterBuf).digest();
+  const offset = hmac[hmac.length - 1] & 0x0f;
+  const binary =
+    ((hmac[offset] & 0x7f) << 24) |
+    ((hmac[offset + 1] & 0xff) << 16) |
+    ((hmac[offset + 2] & 0xff) << 8) |
+    (hmac[offset + 3] & 0xff);
+  return String(binary % 1_000_000).padStart(6, '0');
+}
+
+export function verifyTotpCode(
+  base32Secret: string,
+  submittedCode: string,
+  windowSteps = 1,
+  timestampMs = Date.now()
+): boolean {
+  const cleanCode = submittedCode.replace(/\s+/g, '');
+  if (!/^\d{6}$/.test(cleanCode)) return false;
+  for (let delta = -windowSteps; delta <= windowSteps; delta++) {
+    const candidate = generateTotpCode(base32Secret, timestampMs + delta * 30_000);
+    if (timingSafeStringEqual(cleanCode, candidate)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function buildOtpAuthUri(issuer: string, email: string, secret: string): string {
+  const label = encodeURIComponent(`${issuer}:${email}`);
+  const params = new URLSearchParams({
+    secret,
+    issuer,
+    algorithm: 'SHA1',
+    digits: '6',
+    period: '30'
+  });
+  return `otpauth://totp/${label}?${params.toString()}`;
+}
+
+export function encryptSecret(plaintext: string, keyMaterial: string): string {
+  const key = crypto.createHash('sha256').update(`totp-enc:${keyMaterial}`).digest();
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+  const ciphertext = Buffer.concat([cipher.update(plaintext, 'utf8'), cipher.final()]);
+  const authTag = cipher.getAuthTag();
+  return `v1$${iv.toString('hex')}$${authTag.toString('hex')}$${ciphertext.toString('hex')}`;
+}
+
+export function decryptSecret(encoded: string, keyMaterial: string): string | null {
+  try {
+    const parts = encoded.split('$');
+    if (parts.length !== 4 || parts[0] !== 'v1') return null;
+    const [, ivHex, tagHex, cipherHex] = parts;
+    const key = crypto.createHash('sha256').update(`totp-enc:${keyMaterial}`).digest();
+    const decipher = crypto.createDecipheriv('aes-256-gcm', key, Buffer.from(ivHex, 'hex'));
+    decipher.setAuthTag(Buffer.from(tagHex, 'hex'));
+    const plain = Buffer.concat([
+      decipher.update(Buffer.from(cipherHex, 'hex')),
+      decipher.final()
+    ]);
+    return plain.toString('utf8');
+  } catch {
+    return null;
+  }
+}
+
+const RECOVERY_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+export function generateRecoveryCodes(count = 8): string[] {
+  const codes: string[] = [];
+  for (let i = 0; i < count; i++) {
+    const bytes = crypto.randomBytes(8);
+    let raw = '';
+    for (let j = 0; j < 8; j++) {
+      raw += RECOVERY_CHARS[bytes[j] % RECOVERY_CHARS.length];
+    }
+    codes.push(`${raw.slice(0, 4)}-${raw.slice(4)}`);
+  }
+  return codes;
+}
+
+export function normalizeRecoveryCode(code: string): string {
+  return code.toUpperCase().replace(/[^A-Z0-9]/g, '');
+}
+
