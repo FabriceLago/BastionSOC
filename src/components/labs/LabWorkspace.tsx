@@ -10,6 +10,7 @@ import { CloudAuditLab } from './CloudAuditLab';
 import { PcapLab } from './PcapLab';
 import { ThreatIntelLab } from './ThreatIntelLab';
 import { MentorBriefing } from '../MentorBriefing';
+import { useI18n } from '../../i18n/I18nContext';
 
 interface LabWorkspaceProps {
   module: SocModule;
@@ -28,6 +29,8 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
   onBackToCourse,
   onGoNextModule
 }) => {
+  const { t, localizeModule } = useI18n();
+  const modMeta = localizeModule(module);
   const renderSimulator = () => {
     switch (module.lab.type) {
       case 'terminal':
@@ -60,10 +63,10 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-800/80">
         <div>
           <div className="text-xs text-slate-400">
-            Module {module.number} · {module.phase} · Simulation pratique obligatoire
+            {t.nav.moduleWord} {module.number} · {modMeta.phase} · {t.lab.mandatorySim}
           </div>
           <h2 className="text-2xl sm:text-3xl font-bold text-slate-50 mt-1">
-            Labo {module.number} : {module.title}
+            {t.nav.labWord} {module.number} : {modMeta.title}
           </h2>
         </div>
 
@@ -74,7 +77,7 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
             className="px-4 py-2 text-xs font-medium text-slate-300 bg-[#111827] hover:bg-slate-800 border border-slate-800 rounded-lg inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            Revoir le cours
+            {t.lab.reviewCourse}
           </button>
           {alreadyPassed && hasNextModule && (
             <button
@@ -82,7 +85,7 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
               onClick={onGoNextModule}
               className="px-4 py-2 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
             >
-              Module suivant débloqué
+              {t.lab.nextModuleUnlocked}
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
           )}
@@ -92,7 +95,7 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
       {alreadyPassed && (
         <MentorBriefing
           tone="success"
-          title="Validation du Maître de Stage — Labo réussi"
+          title={t.lab.validationTitle}
           message={module.mentorPassDebrief}
           action={
             hasNextModule ? (
@@ -102,7 +105,7 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
                 className="px-4 py-2 text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
               >
                 <CheckCircle2 className="w-4 h-4" />
-                Accéder au module {module.number + 1}
+                {t.lab.accessModule(module.number + 1)}
               </button>
             ) : undefined
           }

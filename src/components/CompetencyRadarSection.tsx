@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { SocModule, TraineeProgress, OpsProgress } from '../types/soc';
 import { Calendar, Target } from 'lucide-react';
+import { useI18n } from '../i18n/I18nContext';
 
 interface CompetencyRadarSectionProps {
   modules: SocModule[];
@@ -20,6 +21,7 @@ export const CompetencyRadarSection: React.FC<CompetencyRadarSectionProps> = ({
   progress,
   opsProgress
 }) => {
+  const { t } = useI18n();
   const domainScores = useMemo<DomainScore[]>(() => {
     const isModDone = (id: string) =>
       Boolean(progress.modules[id]?.coursePassed && progress.modules[id]?.labPassed);
@@ -80,42 +82,42 @@ export const CompetencyRadarSection: React.FC<CompetencyRadarSectionProps> = ({
     return [
       {
         key: 'reseau',
-        label: 'Réseau & PCAP',
+        label: t.radar.domains.reseau.label,
         score: pct(netPts, 100),
-        recommendation: 'Validez les modules 01, 02 et 09 (PCAP Wireshark) + le mini-labo Nmap CEH.'
+        recommendation: t.radar.domains.reseau.rec
       },
       {
         key: 'winad',
-        label: 'Windows & AD',
+        label: t.radar.domains.winad.label,
         score: pct(winPts, 100),
-        recommendation: 'Complétez les modules SIEM/EDR/Kerberoasting (04–06) et les défis KQL/SPL/Sigma.'
+        recommendation: t.radar.domains.winad.rec
       },
       {
         key: 'cloud',
-        label: 'Cloud & IAM',
+        label: t.radar.domains.cloud.label,
         score: pct(cloudPts, 100),
-        recommendation: 'Travaillez les modules CloudTrail AWS (08), Sentinel/Entra ID (10) et SC-900 / SAA-C03.'
+        recommendation: t.radar.domains.cloud.rec
       },
       {
         key: 'cti',
-        label: 'Threat Intel & IR',
+        label: t.radar.domains.cti.label,
         score: pct(ctiPts, 100),
-        recommendation: 'Pratiquez le playbook Ransomware (07), le Threat Hunting libre et la rédaction de tickets.'
+        recommendation: t.radar.domains.cti.rec
       },
       {
         key: 'grc',
-        label: 'GRC & Audit',
+        label: t.radar.domains.grc.label,
         score: pct(grcPts, 100),
-        recommendation: 'Réalisez le mini-labo SoA ISO 27001, la note RSSI et les examens blancs ISO 27001 / CISSP.'
+        recommendation: t.radar.domains.grc.rec
       },
       {
         key: 'offensif',
-        label: 'Offensif & Purple',
+        label: t.radar.domains.offensif.label,
         score: pct(offPts, 100),
-        recommendation: 'Rejouez la Kill Chain Purple Team, le mini-labo OSCP Linux PrivEsc et les quiz OSCP / CEH.'
+        recommendation: t.radar.domains.offensif.rec
       }
     ];
-  }, [modules, progress, opsProgress]);
+  }, [modules, progress, opsProgress, t]);
 
   const l1Readiness = useMemo(() => {
     const coreL1Mods = ['mod-01-reseau', 'mod-02-linux-logs', 'mod-03-phishing', 'mod-04-siem', 'mod-05-edr'];
@@ -162,23 +164,22 @@ export const CompetencyRadarSection: React.FC<CompetencyRadarSectionProps> = ({
 
   const roadmapPhases = [
     {
-      horizon: 'Jours 1 – 30 · Priorité absolue',
-      focus: sortedWeakest[0]?.label || 'Fondations SOC',
-      target: sortedWeakest[0]?.recommendation || 'Consolidez les modules de base.',
-      metric: `Score actuel : ${sortedWeakest[0]?.score ?? 0}% → Objectif ≥ 65%`
+      horizon: t.radar.day1,
+      focus: sortedWeakest[0]?.label || t.radar.domains.reseau.label,
+      target: sortedWeakest[0]?.recommendation || '',
+      metric: t.radar.currentToGoal(sortedWeakest[0]?.score ?? 0, 65)
     },
     {
-      horizon: 'Jours 31 – 60 · Montée en puissance',
-      focus: sortedWeakest[1]?.label || 'Détection & Cloud',
-      target: sortedWeakest[1]?.recommendation || 'Enchaînez les ateliers Terrain SOC.',
-      metric: `Score actuel : ${sortedWeakest[1]?.score ?? 0}% → Objectif ≥ 75%`
+      horizon: t.radar.day31,
+      focus: sortedWeakest[1]?.label || t.radar.domains.cloud.label,
+      target: sortedWeakest[1]?.recommendation || '',
+      metric: t.radar.currentToGoal(sortedWeakest[1]?.score ?? 0, 75)
     },
     {
-      horizon: 'Jours 61 – 90 · Employabilité & Certification',
-      focus: sortedWeakest[2]?.label || 'Spécialisation L2 / Audit',
-      target:
-        'Finalisez 2 rapports d’incident exportés (.md) pour votre portfolio, validez 2 gardes de nuit ≥ 80% et passez un examen blanc (Security+, SC-900, CEH ou ISO 27001).',
-      metric: `Cible poste : SOC L1 (${l1Readiness}%) · SOC L2 (${l2Readiness}%)`
+      horizon: t.radar.day61,
+      focus: sortedWeakest[2]?.label || t.radar.domains.grc.label,
+      target: t.radar.day61Target,
+      metric: t.radar.roleTarget(l1Readiness, l2Readiness)
     }
   ];
 
@@ -187,22 +188,22 @@ export const CompetencyRadarSection: React.FC<CompetencyRadarSectionProps> = ({
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-slate-800 pb-4">
         <div>
           <div className="text-xs font-mono text-sky-400">
-            Cartographie des compétences · Employabilité &amp; Feuille de route
+            {t.radar.eyebrow}
           </div>
           <h2 className="text-lg font-bold text-slate-50 mt-1">
-            Radar de Compétences &amp; Indice « Prêt pour le poste »
+            {t.radar.title}
           </h2>
         </div>
 
         <div className="flex flex-wrap items-center gap-6 text-xs font-mono tabular-nums">
           <div>
-            <span className="text-slate-400">Indice SOC L1 : </span>
+            <span className="text-slate-400">{t.radar.l1Index} </span>
             <strong className={l1Readiness >= 75 ? 'text-emerald-400' : 'text-sky-400'}>
               {l1Readiness}%
             </strong>
           </div>
           <div>
-            <span className="text-slate-400">Indice SOC L2 : </span>
+            <span className="text-slate-400">{t.radar.l2Index} </span>
             <strong className={l2Readiness >= 75 ? 'text-emerald-400' : 'text-amber-300'}>
               {l2Readiness}%
             </strong>
@@ -217,7 +218,7 @@ export const CompetencyRadarSection: React.FC<CompetencyRadarSectionProps> = ({
             viewBox="0 0 320 300"
             className="w-full max-w-[320px] h-auto"
             role="img"
-            aria-label="Radar de compétences sur 6 domaines cybersécurité"
+            aria-label={t.radar.ariaLabel}
           >
             {/* Concentric Grid */}
             {[0.25, 0.5, 0.75, 1].map((ratio) => (
@@ -309,30 +310,30 @@ export const CompetencyRadarSection: React.FC<CompetencyRadarSectionProps> = ({
             <div className="p-4 bg-[#0D131F] border border-slate-800 rounded-lg space-y-1">
               <div className="text-xs text-slate-400 inline-flex items-center gap-1.5">
                 <Target className="w-3.5 h-3.5 text-sky-400" />
-                Verdict Employabilité SOC L1
+                {t.radar.verdictL1}
               </div>
               <div className="text-base font-bold text-slate-50 font-mono tabular-nums">
                 {l1Readiness}% —{' '}
                 {l1Readiness >= 75
-                  ? 'Prêt pour entretiens L1'
+                  ? t.radar.l1High
                   : l1Readiness >= 45
-                  ? 'En progression active'
-                  : 'Fondations à consolider'}
+                  ? t.radar.l1Mid
+                  : t.radar.l1Low}
               </div>
             </div>
 
             <div className="p-4 bg-[#0D131F] border border-slate-800 rounded-lg space-y-1">
               <div className="text-xs text-slate-400 inline-flex items-center gap-1.5">
                 <Target className="w-3.5 h-3.5 text-emerald-400" />
-                Verdict Employabilité SOC L2
+                {t.radar.verdictL2}
               </div>
               <div className="text-base font-bold text-slate-50 font-mono tabular-nums">
                 {l2Readiness}% —{' '}
                 {l2Readiness >= 75
-                  ? 'Profil L2 / Purple confirmé'
+                  ? t.radar.l2High
                   : l2Readiness >= 45
-                  ? 'Transition L1 → L2'
-                  : 'Cible moyen terme'}
+                  ? t.radar.l2Mid
+                  : t.radar.l2Low}
               </div>
             </div>
           </div>
@@ -343,7 +344,7 @@ export const CompetencyRadarSection: React.FC<CompetencyRadarSectionProps> = ({
       <div className="pt-4 border-t border-slate-800 space-y-3">
         <div className="text-xs font-semibold text-slate-200 inline-flex items-center gap-1.5">
           <Calendar className="w-3.5 h-3.5 text-sky-400" />
-          Plan de révision personnalisé 30 / 60 / 90 jours (ciblé sur vos domaines prioritaires)
+          {t.radar.planHeading}
         </div>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {roadmapPhases.map((phase) => (

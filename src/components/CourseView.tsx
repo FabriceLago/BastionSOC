@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ArrowLeft, ArrowRight, CheckCircle2, AlertTriangle, Terminal, Lock, RotateCcw } from 'lucide-react';
 import { SocModule } from '../types/soc';
 import { MentorBriefing } from './MentorBriefing';
+import { useI18n } from '../i18n/I18nContext';
 
 interface CourseViewProps {
   module: SocModule;
@@ -20,6 +21,8 @@ export const CourseView: React.FC<CourseViewProps> = ({
   onBackToCurriculum,
   onGoToLab
 }) => {
+  const { t, localizeModule } = useI18n();
+  const modMeta = localizeModule(module);
   const [selectedAnswers, setSelectedAnswers] = useState<Record<string, number>>({});
   const [submitted, setSubmitted] = useState(false);
   const [lastScore, setLastScore] = useState<number | null>(null);
@@ -62,13 +65,13 @@ export const CourseView: React.FC<CourseViewProps> = ({
             className="text-xs text-slate-400 hover:text-sky-400 inline-flex items-center gap-1.5 mb-2 transition-colors"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            Retour au parcours SOC
+            {t.course.backToCurriculum}
           </button>
           <div className="text-xs text-slate-400">
-            Module {modNum} · {module.phase} · {module.durationMinutes} min · Seuil de réussite {module.passScorePercent}%
+            {t.nav.moduleWord} {modNum} · {modMeta.phase} · {module.durationMinutes} min · {t.course.passThreshold(module.passScorePercent)}
           </div>
           <h1 className="text-2xl sm:text-3xl font-bold text-slate-50 mt-1">
-            {module.title}
+            {modMeta.title}
           </h1>
         </div>
 
@@ -83,12 +86,12 @@ export const CourseView: React.FC<CourseViewProps> = ({
           }`}
         >
           {coursePassed ? <Terminal className="w-4 h-4" /> : <Lock className="w-3.5 h-3.5" />}
-          {coursePassed ? 'Accéder au Labo pratique' : 'Labo verrouillé (validez le contrôle)'}
+          {coursePassed ? t.course.accessLab : t.course.labLockedHint}
         </button>
       </div>
 
       {/* Mentor Briefing */}
-      <MentorBriefing title={`Briefing Module ${modNum}`} message={module.mentorIntro} />
+      <MentorBriefing title={t.course.briefingTitle(modNum)} message={module.mentorIntro} />
 
       {/* Intuitive Structured Course Sections */}
       <div className="space-y-6">
@@ -159,7 +162,7 @@ export const CourseView: React.FC<CourseViewProps> = ({
             )}
 
             <div className="p-4 bg-amber-950/20 border border-amber-800/50 rounded-lg text-xs sm:text-sm text-amber-200 leading-relaxed">
-              <strong className="font-semibold text-amber-300">Note terrain du Maître de Stage : </strong>
+              <strong className="font-semibold text-amber-300">{t.course.mentorNotePrefix}</strong>
               {section.mentorWarning}
             </div>
           </section>
@@ -171,13 +174,13 @@ export const CourseView: React.FC<CourseViewProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-800">
           <div>
             <h2 className="text-xl font-bold text-slate-50">
-              Contrôle théorique obligatoire (Débloque le Labo {modNum})
+              {t.course.quizTitle(modNum)}
             </h2>
             <p className="text-sm text-slate-400 mt-1">
-              Score minimum requis : <span className="font-mono text-slate-200">{module.passScorePercent}%</span>.
+              {t.course.minScoreRequired} <span className="font-mono text-slate-200">{module.passScorePercent}%</span>.
               {coursePassed && (
                 <span className="text-emerald-400 ml-2">
-                  Validé (Meilleur score : {bestQuizScore}%)
+                  {t.course.validatedBest(bestQuizScore)}
                 </span>
               )}
             </p>
@@ -189,7 +192,7 @@ export const CourseView: React.FC<CourseViewProps> = ({
               className="px-3.5 py-2 text-xs font-medium text-slate-300 bg-[#0B0F17] hover:bg-slate-800 border border-slate-700 rounded-lg inline-flex items-center gap-1.5 whitespace-nowrap"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              Retenter le contrôle
+              {t.course.retryQuiz}
             </button>
           )}
         </div>
@@ -255,7 +258,7 @@ export const CourseView: React.FC<CourseViewProps> = ({
                     }`}
                   >
                     <strong className="font-semibold">
-                      {isCorrect ? 'Exact : ' : 'Correction du Maître de Stage : '}
+                      {isCorrect ? t.course.exactPrefix : t.course.correctionPrefix}
                     </strong>
                     {q.explanation}
                   </div>
@@ -280,12 +283,10 @@ export const CourseView: React.FC<CourseViewProps> = ({
                 )}
                 <div className="space-y-0.5 text-sm">
                   <div className="font-semibold tabular-nums">
-                    Score obtenu : {lastScore}% (Seuil requis : {module.passScorePercent}%)
+                    {t.course.scoreObtained(lastScore, module.passScorePercent)}
                   </div>
                   <p className="text-xs opacity-90">
-                    {passedNow
-                      ? 'Théorie validée. Passez immédiatement en simulation de laboratoire pour débloquer le module suivant.'
-                      : 'Insuffisant. Je ne vous laisse pas toucher le serveur en production avec ces lacunes. Relisez les corrections et recommencez.'}
+                    {passedNow ? t.course.quizPassedMsg : t.course.quizFailedMsg}
                   </p>
                 </div>
               </div>
@@ -296,7 +297,7 @@ export const CourseView: React.FC<CourseViewProps> = ({
                   onClick={onGoToLab}
                   className="px-4 py-2.5 text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
                 >
-                  Démarrer le Labo {modNum}
+                  {t.course.startLabBtn(modNum)}
                   <ArrowRight className="w-4 h-4" />
                 </button>
               ) : (
@@ -305,7 +306,7 @@ export const CourseView: React.FC<CourseViewProps> = ({
                   onClick={handleRetryQuiz}
                   className="px-4 py-2.5 text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-white rounded-lg whitespace-nowrap shrink-0"
                 >
-                  Recommencer le contrôle
+                  {t.course.restartQuizBtn}
                 </button>
               )}
             </div>
@@ -314,7 +315,7 @@ export const CourseView: React.FC<CourseViewProps> = ({
           {!submitted && (
             <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
               <span className="text-xs text-slate-400 tabular-nums">
-                {Object.keys(selectedAnswers).length} / {module.theoryQuiz.length} réponses sélectionnées
+                {t.course.selectedAnswers(Object.keys(selectedAnswers).length, module.theoryQuiz.length)}
               </span>
               <button
                 type="submit"
@@ -325,7 +326,7 @@ export const CourseView: React.FC<CourseViewProps> = ({
                     : 'bg-slate-800 text-slate-500 cursor-not-allowed'
                 }`}
               >
-                Soumettre le contrôle théorique
+                {t.course.submitQuizBtn}
               </button>
             </div>
           )}

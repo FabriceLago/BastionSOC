@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Shield } from 'lucide-react';
+import { useI18n } from '../i18n/I18nContext';
 
 interface MentorBriefingProps {
   title: string;
@@ -16,6 +17,7 @@ export const MentorBriefing: React.FC<MentorBriefingProps> = ({
   tone = 'default',
   action
 }) => {
+  const { t } = useI18n();
   const [imgError, setImgError] = useState(false);
 
   const surfaceStyles =
@@ -32,7 +34,7 @@ export const MentorBriefing: React.FC<MentorBriefingProps> = ({
           {!imgError ? (
             <img
               src={MENTOR_IMG}
-              alt="Marc Delacroix, Maître de Stage SOC L3"
+              alt={`Marc Delacroix, ${t.mentor.role}`}
               referrerPolicy="no-referrer"
               onError={() => setImgError(true)}
               className="w-full h-full object-cover"
@@ -44,7 +46,7 @@ export const MentorBriefing: React.FC<MentorBriefingProps> = ({
 
         <div className="flex-1 min-w-0 space-y-1">
           <div className="text-xs text-slate-400">
-            Marc Delacroix · Maître de Stage SOC L3 · {title}
+            Marc Delacroix · {t.mentor.role} · {title}
           </div>
           <p className="text-sm text-slate-200 leading-relaxed">{message}</p>
         </div>

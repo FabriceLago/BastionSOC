@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { CertificationTrack, CertProvider, CertAttemptRecord } from '../types/soc';
 import { MentorBriefing } from './MentorBriefing';
+import { useI18n } from '../i18n/I18nContext';
 
 interface CertificationsViewProps {
   tracks: CertificationTrack[];
@@ -26,6 +27,7 @@ export const CertificationsView: React.FC<CertificationsViewProps> = ({
   attempts,
   onRecordAttempt
 }) => {
+  const { t, localizeCert, localizeDifficulty } = useI18n();
   const [providerFilter, setProviderFilter] = useState<'Tous' | CertProvider>('Tous');
   const [activeTrack, setActiveTrack] = useState<CertificationTrack | null>(null);
   const [mode, setMode] = useState<'entrainement' | 'examen'>('examen');
@@ -62,7 +64,7 @@ export const CertificationsView: React.FC<CertificationsViewProps> = ({
     setFinished(true);
     onRecordAttempt({
       certId: track.id,
-      date: new Date().toLocaleDateString('fr-FR', {
+      date: new Date().toLocaleDateString(t.localeTag, {
         day: '2-digit',
         month: '2-digit',
         year: 'numeric',
@@ -139,10 +141,10 @@ export const CertificationsView: React.FC<CertificationsViewProps> = ({
                 className="text-xs text-slate-400 hover:text-sky-400 inline-flex items-center gap-1.5 mb-2"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
-                Retour aux certifications
+                {t.certs.backToCerts}
               </button>
               <h1 className="text-2xl sm:text-3xl font-bold text-slate-50">
-                Résultats — {activeTrack.code} ({activeTrack.title})
+                {t.certs.resultsPrefix} {activeTrack.code} ({activeTrack.title})
               </h1>
             </div>
             <button
@@ -151,14 +153,14 @@ export const CertificationsView: React.FC<CertificationsViewProps> = ({
               className="px-4 py-2 text-xs font-semibold bg-sky-600 hover:bg-sky-500 text-white rounded-lg inline-flex items-center gap-1.5 whitespace-nowrap"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              Repasser l’examen
+              {t.certs.retakeBtn}
             </button>
           </div>
 
           {/* Verdict Score Summary */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="bg-[#111827] border border-slate-800 rounded-xl p-5">
-              <div className="text-xs text-slate-400">Score obtenu</div>
+              <div className="text-xs text-slate-400">{t.certs.scoreObtained}</div>
               <div
                 className={`text-3xl font-bold font-mono tabular-nums mt-1 ${
                   passed ? 'text-emerald-400' : 'text-rose-400'
@@ -167,22 +169,22 @@ export const CertificationsView: React.FC<CertificationsViewProps> = ({
                 {scorePercent}%
               </div>
               <div className="text-xs text-slate-400 mt-1 tabular-nums">
-                {correctCount} / {activeTrack.questions.length} bonnes réponses
+                {t.certs.correctAnswers(correctCount, activeTrack.questions.length)}
               </div>
             </div>
 
             <div className="bg-[#111827] border border-slate-800 rounded-xl p-5">
-              <div className="text-xs text-slate-400">Seuil officiel requis</div>
+              <div className="text-xs text-slate-400">{t.certs.officialThreshold}</div>
               <div className="text-3xl font-bold font-mono tabular-nums text-slate-100 mt-1">
                 {activeTrack.passingScorePercent}%
               </div>
               <div className="text-xs text-slate-400 mt-1">
-                Mode : {mode === 'examen' ? 'Examen blanc chronométré' : 'Entraînement guidé'}
+                {t.certs.modeLabel} {mode === 'examen' ? t.certs.modeTimed : t.certs.modePractice}
               </div>
             </div>
 
             <div className="bg-[#111827] border border-slate-800 rounded-xl p-5">
-              <div className="text-xs text-slate-400">Verdict d’admissibilité</div>
+              <div className="text-xs text-slate-400">{t.certs.verdictLabel}</div>
               <div
                 className={`text-xl font-bold mt-2 inline-flex items-center gap-2 ${
                   passed ? 'text-emerald-400' : 'text-rose-400'
@@ -191,36 +193,34 @@ export const CertificationsView: React.FC<CertificationsViewProps> = ({
                 {passed ? (
                   <>
                     <CheckCircle2 className="w-5 h-5" />
-                    ADMIS
+                    {t.certs.passed}
                   </>
                 ) : (
                   <>
                     <AlertTriangle className="w-5 h-5" />
-                    AJOURNÉ
+                    {t.certs.failed}
                   </>
                 )}
               </div>
               <div className="text-xs text-slate-400 mt-1">
-                {passed
-                  ? 'Prêt pour l’examen officiel'
-                  : 'Révision ciblée requise sur les domaines faibles'}
+                {passed ? t.certs.readyOfficial : t.certs.reviewWeak}
               </div>
             </div>
           </div>
 
           <MentorBriefing
             tone={passed ? 'success' : 'warning'}
-            title={`Débriefing ${activeTrack.code}`}
+            title={t.certs.debriefTitle(activeTrack.code)}
             message={
               passed
-                ? `Résultat solide sur ${activeTrack.code} (${scorePercent}%). Repassez quand même les questions où vous avez hésité pour garantir une marge de sécurité le jour de l’examen officiel.`
-                : `Score insuffisant (${scorePercent}% contre ${activeTrack.passingScorePercent}% requis). Ne réservez pas encore votre voucher : étudiez chaque correction ci-dessous et relancez le mode examen blanc jusqu’à dépasser 85%.`
+                ? t.certs.debriefPassed(activeTrack.code, scorePercent)
+                : t.certs.debriefFailed(scorePercent, activeTrack.passingScorePercent)
             }
           />
 
           {/* Score by Domain */}
           <div className="bg-[#111827] border border-slate-800 rounded-xl p-6 space-y-4">
-            <h2 className="text-lg font-semibold text-slate-100">Performance par domaine officiel</h2>
+            <h2 className="text-lg font-semibold text-slate-100">{t.certs.domainPerf}</h2>
             <div className="space-y-3">
               {domainStats.map((d) => (
                 <div key={d.domain} className="space-y-1.5">
@@ -245,7 +245,7 @@ export const CertificationsView: React.FC<CertificationsViewProps> = ({
 
           {/* Full Question-by-Question Review */}
           <div className="space-y-4">
-            <h2 className="text-lg font-semibold text-slate-100">Correction détaillée</h2>
+            <h2 className="text-lg font-semibold text-slate-100">{t.certs.detailedReview}</h2>
             {activeTrack.questions.map((q, idx) => {
               const userAns = answers[q.id];
               const ok = userAns === q.correctIndex;
@@ -256,28 +256,28 @@ export const CertificationsView: React.FC<CertificationsViewProps> = ({
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                     <span className="text-slate-400">
-                      Question {idx + 1} · {q.domain} · {q.difficulty}
+                      Question {idx + 1} · {q.domain} · {localizeDifficulty(q.difficulty)}
                     </span>
                     <span className={ok ? 'text-emerald-400 font-semibold' : 'text-rose-400 font-semibold'}>
-                      {ok ? 'Correct' : 'Incorrect'}
+                      {ok ? t.certs.correct : t.certs.incorrect}
                     </span>
                   </div>
                   {q.scenario && (
                     <p className="text-xs text-slate-400 bg-[#0B0F17] p-3 rounded-lg border border-slate-800">
-                      Contexte : {q.scenario}
+                      {t.certs.contextPrefix} {q.scenario}
                     </p>
                   )}
                   <p className="text-sm font-medium text-slate-100">{q.prompt}</p>
                   <div className="text-xs space-y-1">
                     <div className="text-slate-400">
-                      Votre réponse :{' '}
+                      {t.certs.yourAnswer}{' '}
                       <span className={ok ? 'text-emerald-300' : 'text-rose-300'}>
-                        {userAns !== undefined ? q.options[userAns] : 'Aucune réponse'}
+                        {userAns !== undefined ? q.options[userAns] : t.certs.noAnswer}
                       </span>
                     </div>
                     {!ok && (
                       <div className="text-emerald-300">
-                        Bonne réponse : {q.options[q.correctIndex]}
+                        {t.certs.rightAnswer} {q.options[q.correctIndex]}
                       </div>
                     )}
                   </div>
@@ -303,13 +303,13 @@ export const CertificationsView: React.FC<CertificationsViewProps> = ({
               className="text-xs text-slate-400 hover:text-sky-400 inline-flex items-center gap-1.5 mb-1"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
-              Quitter la session
+              {t.certs.quitSession}
             </button>
             <div className="text-base font-bold text-slate-50">
               {activeTrack.code} — {activeTrack.title}
             </div>
             <div className="text-xs text-slate-400 mt-0.5">
-              {mode === 'examen' ? 'Mode Examen Blanc Chronométré' : 'Mode Entraînement (Correction immédiate)'} · Seuil {activeTrack.passingScorePercent}%
+              {mode === 'examen' ? t.certs.modeTimedShort : t.certs.modePracticeShort} · {t.certs.threshold(activeTrack.passingScorePercent)}
             </div>
           </div>
 
@@ -325,7 +325,7 @@ export const CertificationsView: React.FC<CertificationsViewProps> = ({
               onClick={() => finishExam(activeTrack, answers, mode)}
               className="px-4 py-2 text-xs font-semibold bg-sky-600 hover:bg-sky-500 text-white rounded-lg transition-colors whitespace-nowrap"
             >
-              Terminer et corriger ({answeredCount}/{activeTrack.questions.length})
+              {t.certs.finishAndGrade(answeredCount, activeTrack.questions.length)}
             </button>
           </div>
         </div>
@@ -335,8 +335,7 @@ export const CertificationsView: React.FC<CertificationsViewProps> = ({
           <div className="lg:col-span-8 bg-[#111827] border border-slate-800 rounded-xl p-6 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-800">
               <div className="text-xs text-slate-400">
-                Question <strong className="text-slate-100 tabular-nums">{currentIndex + 1}</strong> sur{' '}
-                <span className="tabular-nums">{activeTrack.questions.length}</span> · {currentQ.domain} · {currentQ.difficulty}
+                {t.certs.questionOf(currentIndex + 1, activeTrack.questions.length)} · {currentQ.domain} · {localizeDifficulty(currentQ.difficulty)}
               </div>
               <button
                 type="button"
@@ -354,13 +353,13 @@ export const CertificationsView: React.FC<CertificationsViewProps> = ({
                 }`}
               >
                 <Flag className="w-3.5 h-3.5" />
-                {flagged.includes(currentQ.id) ? 'Marquée à revoir' : 'Marquer à revoir'}
+                {flagged.includes(currentQ.id) ? t.certs.flagged : t.certs.flag}
               </button>
             </div>
 
             {currentQ.scenario && (
               <div className="p-4 bg-[#0B0F17] border border-slate-800 rounded-lg text-xs sm:text-sm text-slate-300 leading-relaxed">
-                <span className="font-semibold text-sky-400">Mise en situation : </span>
+                <span className="font-semibold text-sky-400">{t.certs.scenarioPrefix}</span>
                 {currentQ.scenario}
               </div>
             )}
@@ -408,8 +407,8 @@ export const CertificationsView: React.FC<CertificationsViewProps> = ({
               >
                 <strong className="font-semibold">
                   {chosenForCurrent === currentQ.correctIndex
-                    ? 'Bonne réponse : '
-                    : 'Explication du Maître de Stage : '}
+                    ? t.certs.goodAnswerPrefix
+                    : t.certs.mentorExplainPrefix}
                 </strong>
                 {currentQ.explanation}
               </div>
@@ -423,7 +422,7 @@ export const CertificationsView: React.FC<CertificationsViewProps> = ({
                 className="px-4 py-2 text-xs font-medium bg-[#0B0F17] border border-slate-800 rounded-lg text-slate-300 hover:bg-slate-800 disabled:opacity-40 inline-flex items-center gap-1.5 whitespace-nowrap"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
-                Précédente
+                {t.certs.prev}
               </button>
 
               {currentIndex < activeTrack.questions.length - 1 ? (
@@ -434,7 +433,7 @@ export const CertificationsView: React.FC<CertificationsViewProps> = ({
                   }
                   className="px-4 py-2 text-xs font-semibold bg-sky-600 hover:bg-sky-500 text-white rounded-lg inline-flex items-center gap-1.5 whitespace-nowrap"
                 >
-                  Suivante
+                  {t.certs.next}
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               ) : (
@@ -443,7 +442,7 @@ export const CertificationsView: React.FC<CertificationsViewProps> = ({
                   onClick={() => finishExam(activeTrack, answers, mode)}
                   className="px-4 py-2 text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg whitespace-nowrap"
                 >
-                  Soumettre l’examen blanc
+                  {t.certs.submitExam}
                 </button>
               )}
             </div>
@@ -451,7 +450,7 @@ export const CertificationsView: React.FC<CertificationsViewProps> = ({
 
           {/* Question Navigator Sidebar */}
           <aside className="lg:col-span-4 bg-[#111827] border border-slate-800 rounded-xl p-5 space-y-4">
-            <div className="text-sm font-semibold text-slate-100">Grille des questions</div>
+            <div className="text-sm font-semibold text-slate-100">{t.certs.questionGrid}</div>
             <div className="grid grid-cols-4 gap-2">
               {activeTrack.questions.map((q, idx) => {
                 const isCurrent = idx === currentIndex;
@@ -473,7 +472,7 @@ export const CertificationsView: React.FC<CertificationsViewProps> = ({
                     {idx + 1}
                     {isFlagged && (
                       <span
-                        aria-label="Marquée"
+                        aria-label={t.certs.flagged}
                         className="absolute top-1 right-1 text-[10px] text-amber-400"
                       >
                         ★
@@ -485,13 +484,13 @@ export const CertificationsView: React.FC<CertificationsViewProps> = ({
             </div>
             <div className="pt-3 border-t border-slate-800 text-xs text-slate-400 space-y-1">
               <div className="flex justify-between">
-                <span>Répondues</span>
+                <span>{t.certs.answered}</span>
                 <span className="font-mono text-slate-200 tabular-nums">
                   {answeredCount} / {activeTrack.questions.length}
                 </span>
               </div>
               <div className="flex justify-between">
-                <span>À revoir (★)</span>
+                <span>{t.certs.toReview}</span>
                 <span className="font-mono text-amber-300 tabular-nums">{flagged.length}</span>
               </div>
             </div>
@@ -509,23 +508,20 @@ export const CertificationsView: React.FC<CertificationsViewProps> = ({
         <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch">
           <div className="lg:col-span-7 p-6 sm:p-8 space-y-4">
             <div className="text-xs font-medium text-sky-400">
-              Centre d’Examens Blancs · Cybersécurité &amp; Cloud
+              {t.certs.eyebrow}
             </div>
             <h1 className="text-3xl sm:text-4xl font-bold text-slate-50 leading-tight">
-              Préparez vos certifications officielles en conditions d’examen.
+              {t.certs.heroTitle}
             </h1>
             <p className="text-sm text-slate-300 leading-relaxed max-w-2xl">
-              Entraînez-vous avec correction immédiate ou lancez un examen blanc chronométré sur
-              CompTIA A+, SC-900, CompTIA Security+, CEH (EC-Council), OSCP (OffSec), CISSP (ISC2),
-              ISO 27001 Lead Implementer / Auditor (PECB), AWS Solutions Architect (Associate/Pro),
-              Azure Fundamentals AZ-900, Azure Solutions Architect AZ-305, AWS Cloud Practitioner et Google Cloud Digital Leader.
+              {t.certs.heroDesc}
             </p>
           </div>
           <div className="lg:col-span-5 relative min-h-[210px] bg-[#0B0F17]">
             {!bannerError ? (
               <img
                 src={CERT_BANNER_IMG}
-                alt="Architecture Cloud et sécurité Zero Trust pour les certifications"
+                alt="Cloud and Zero Trust security certifications blueprint"
                 referrerPolicy="no-referrer"
                 onError={() => setBannerError(true)}
                 className="w-full h-full object-cover lg:h-full"
@@ -554,12 +550,12 @@ export const CertificationsView: React.FC<CertificationsViewProps> = ({
                   : 'text-slate-400 hover:text-slate-200'
               }`}
             >
-              {prov}
+              {prov === 'Tous' ? t.certs.allProviders : prov}
             </button>
           ))}
         </div>
         <div className="text-xs text-slate-400 tabular-nums">
-          {filteredTracks.length} examens disponibles
+          {t.certs.availableCount(filteredTracks.length)}
         </div>
       </div>
 
@@ -568,6 +564,7 @@ export const CertificationsView: React.FC<CertificationsViewProps> = ({
         {filteredTracks.map((track) => {
           const best = bestScoreFor(track.id);
           const bestPassed = best !== null && best >= track.passingScorePercent;
+          const certMeta = localizeCert(track);
 
           return (
             <article
@@ -581,25 +578,25 @@ export const CertificationsView: React.FC<CertificationsViewProps> = ({
                     <span aria-hidden="true">·</span>
                     <span>{track.provider}</span>
                     <span aria-hidden="true">·</span>
-                    <span>{track.level}</span>
+                    <span>{certMeta.level}</span>
                   </div>
                   <span className="font-mono tabular-nums">
-                    Seuil {track.passingScorePercent}%
+                    {t.certs.threshold(track.passingScorePercent)}
                   </span>
                 </div>
 
                 <h2 className="text-lg font-bold text-slate-50">{track.title}</h2>
-                <p className="text-sm text-slate-300 leading-relaxed">{track.description}</p>
+                <p className="text-sm text-slate-300 leading-relaxed">{certMeta.description}</p>
 
                 <div className="text-xs text-slate-400 pt-1">
-                  Domaines : {track.domains.join(' · ')}
+                  {t.certs.domainsLabel} {track.domains.join(' · ')}
                 </div>
               </div>
 
               <div className="space-y-4 pt-4 border-t border-slate-800/80">
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-slate-400 tabular-nums">
-                    {track.questions.length} questions scénarisées · Durée officielle{' '}
+                    {t.certs.scenarioQuestions(track.questions.length)} · {t.certs.officialDuration}{' '}
                     {track.examDurationMinutes >= 600
                       ? `${Math.floor(track.examDurationMinutes / 60)}h${String(track.examDurationMinutes % 60).padStart(2, '0')}`
                       : `${track.examDurationMinutes} min`}
@@ -611,7 +608,7 @@ export const CertificationsView: React.FC<CertificationsViewProps> = ({
                       }`}
                     >
                       <Award className="w-3.5 h-3.5" />
-                      Meilleur : {best}%
+                      {t.certs.bestScore(best)}
                     </span>
                   )}
                 </div>
@@ -622,14 +619,14 @@ export const CertificationsView: React.FC<CertificationsViewProps> = ({
                     onClick={() => startSession(track, 'examen')}
                     className="flex-1 px-4 py-2.5 text-xs font-semibold bg-sky-600 hover:bg-sky-500 text-white rounded-lg transition-colors whitespace-nowrap"
                   >
-                    Examen blanc chronométré
+                    {t.certs.timedExamBtn}
                   </button>
                   <button
                     type="button"
                     onClick={() => startSession(track, 'entrainement')}
                     className="flex-1 px-4 py-2.5 text-xs font-medium bg-[#0B0F17] hover:bg-slate-800 text-slate-200 border border-slate-700 rounded-lg transition-colors whitespace-nowrap"
                   >
-                    Mode entraînement
+                    {t.certs.practiceBtn}
                   </button>
                 </div>
               </div>

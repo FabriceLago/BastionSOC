@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Lock, CheckCircle2, ArrowRight, Terminal, BookOpen, Shield } from 'lucide-react';
 import { SocModule, TraineeProgress } from '../types/soc';
 import { MentorBriefing } from './MentorBriefing';
+import { useI18n } from '../i18n/I18nContext';
 
 interface CurriculumViewProps {
   modules: SocModule[];
@@ -22,6 +23,7 @@ export const CurriculumView: React.FC<CurriculumViewProps> = ({
   onOpenLab,
   onOpenCertifications
 }) => {
+  const { t, localizeModule } = useI18n();
   const [heroImgError, setHeroImgError] = useState(false);
 
   const visibleModules = modules.slice(0, unlockedCount);
@@ -37,14 +39,14 @@ export const CurriculumView: React.FC<CurriculumViewProps> = ({
 
   const rankLabel =
     completedModulesCount >= 11
-      ? 'Analyste SOC L2 Expert Validé'
+      ? t.ranks.l2Expert
       : completedModulesCount >= 8
-      ? 'Analyste SOC L2 Confirmé'
+      ? t.ranks.l2Confirmed
       : completedModulesCount >= 5
-      ? 'Analyste SOC L1 Opérationnel'
+      ? t.ranks.l1Ops
       : completedModulesCount >= 2
-      ? 'Junior Pré-SOC'
-      : 'Stagiaire Niveau 0';
+      ? t.ranks.preSoc
+      : t.ranks.level0;
 
   return (
     <div className="space-y-10">
@@ -53,24 +55,22 @@ export const CurriculumView: React.FC<CurriculumViewProps> = ({
         <div className="lg:col-span-7 bg-[#111827] border border-slate-800 rounded-xl p-6 sm:p-8 flex flex-col justify-between space-y-6">
           <div className="space-y-4">
             <div className="text-xs font-medium text-sky-400">
-              Cursus intensif progressif · De zéro à Analyste SOC L2
+              {t.curriculum.eyebrow}
             </div>
             <h1 className="text-3xl sm:text-4xl font-bold text-slate-50 leading-tight tracking-tight">
-              Apprenez la cybersécurité en conditions réelles, un module validé à la fois.
+              {t.curriculum.heroTitle}
             </h1>
             <p className="text-sm sm:text-base text-slate-300 leading-relaxed max-w-2xl">
-              Chaque cours est immédiatement suivi d’un laboratoire interactif (terminal Linux,
-              triage Phishing, console SIEM, analyse EDR, crise Ransomware, audit AWS CloudTrail).
-              Tant que le cours et le labo ne sont pas réussis, la suite reste masquée et verrouillée.
+              {t.curriculum.heroDesc}
             </p>
           </div>
 
           <div className="space-y-5 pt-2">
             <div className="space-y-2">
               <div className="flex items-center justify-between text-xs text-slate-400">
-                <span>Grade actuel : <strong className="text-slate-100">{rankLabel}</strong></span>
+                <span>{t.curriculum.currentRank} <strong className="text-slate-100">{rankLabel}</strong></span>
                 <span className="font-mono tabular-nums text-slate-200">
-                  {completedModulesCount} / {modules.length} modules ({progressPct}%)
+                  {t.curriculum.modulesCount(completedModulesCount, modules.length, progressPct)}
                 </span>
               </div>
               <div className="h-2 bg-[#0B0F17] rounded-full overflow-hidden border border-slate-800">
@@ -92,8 +92,8 @@ export const CurriculumView: React.FC<CurriculumViewProps> = ({
                 className="px-5 py-2.5 text-sm font-semibold bg-sky-600 hover:bg-sky-500 text-white rounded-lg transition-colors inline-flex items-center gap-2 whitespace-nowrap"
               >
                 {currentActiveState?.coursePassed && !currentActiveState?.labPassed
-                  ? `Lancer le Labo ${currentActiveModule.number}`
-                  : `Ouvrir le Module ${currentActiveModule.number}`}
+                  ? t.curriculum.launchLabBtn(currentActiveModule.number)
+                  : t.curriculum.openModuleBtn(currentActiveModule.number)}
                 <ArrowRight className="w-4 h-4" />
               </button>
               <button
@@ -101,7 +101,7 @@ export const CurriculumView: React.FC<CurriculumViewProps> = ({
                 onClick={onOpenCertifications}
                 className="px-5 py-2.5 text-sm font-medium text-slate-200 bg-[#0B0F17] hover:bg-slate-800 border border-slate-700 rounded-lg transition-colors whitespace-nowrap"
               >
-                Préparer les certifications
+                {t.curriculum.prepCertsBtn}
               </button>
             </div>
           </div>
@@ -112,7 +112,7 @@ export const CurriculumView: React.FC<CurriculumViewProps> = ({
           {!heroImgError ? (
             <img
               src={HERO_IMG}
-              alt="Poste d’analyste SOC dans un centre opérationnel de cybersécurité"
+              alt="Bastion SOC Command Center"
               referrerPolicy="no-referrer"
               onError={() => setHeroImgError(true)}
               className="w-full h-full object-cover lg:h-full"
@@ -120,14 +120,14 @@ export const CurriculumView: React.FC<CurriculumViewProps> = ({
           ) : (
             <div className="w-full h-full flex flex-col items-center justify-center p-8 text-center bg-gradient-to-br from-slate-900 to-[#0B0F17]">
               <Shield className="w-12 h-12 text-sky-400 mb-3" />
-              <span className="text-sm font-semibold text-slate-200">Centre Opérationnel Bastion SOC</span>
+              <span className="text-sm font-semibold text-slate-200">Bastion SOC Operations Center</span>
             </div>
           )}
           <div className="absolute inset-0 bg-gradient-to-t from-[#0B0F17] via-[#0B0F17]/40 to-transparent" />
           <div className="absolute bottom-0 inset-x-0 p-5 space-y-1">
-            <div className="text-xs font-mono text-sky-300">Règle stricte de progression</div>
+            <div className="text-xs font-mono text-sky-300">{t.curriculum.heroRuleEyebrow}</div>
             <p className="text-sm font-medium text-slate-100">
-              100% pratique · Zéro saut d’étape · 12 examens blancs de certifications inclus
+              {t.curriculum.heroRuleText}
             </p>
           </div>
         </div>
@@ -135,11 +135,11 @@ export const CurriculumView: React.FC<CurriculumViewProps> = ({
 
       {/* Strict Mentor Directive */}
       <MentorBriefing
-        title="Consigne d’ouverture"
+        title={t.curriculum.openingDirective}
         message={
           completedModulesCount === modules.length
-            ? 'Vous avez validé l’ensemble du programme SOC L1 et L2. Maintenez votre niveau en passant les examens blancs CompTIA A+, SC-900, Security+, CEH, OSCP, CISSP, ISO 27001, AWS, Azure et GCP en mode chronométré.'
-            : `Vous êtes actuellement assigné au Module ${currentActiveModule.number} (${currentActiveModule.title}). Tant que le contrôle théorique ET le laboratoire pratique ne sont pas validés, je refuse de vous afficher le module suivant.`
+            ? t.curriculum.allDoneDirective
+            : t.curriculum.assignedDirective(currentActiveModule.number, localizeModule(currentActiveModule).title)
         }
       />
 
@@ -147,13 +147,13 @@ export const CurriculumView: React.FC<CurriculumViewProps> = ({
       <section className="space-y-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2 pb-3 border-b border-slate-800/80">
           <div>
-            <h2 className="text-2xl font-bold text-slate-50">Programme débloqué</h2>
+            <h2 className="text-2xl font-bold text-slate-50">{t.curriculum.unlockedHeading}</h2>
             <p className="text-sm text-slate-400 mt-1">
-              Seuls vos modules validés et votre module actif sont visibles.
+              {t.curriculum.unlockedSub}
             </p>
           </div>
           <div className="text-xs font-mono text-slate-400 tabular-nums">
-            {visibleModules.length} sur {modules.length} modules accessibles
+            {t.curriculum.accessibleCount(visibleModules.length, modules.length)}
           </div>
         </div>
 
@@ -163,6 +163,7 @@ export const CurriculumView: React.FC<CurriculumViewProps> = ({
             const courseDone = Boolean(state?.coursePassed);
             const labDone = Boolean(state?.labPassed);
             const fullyDone = courseDone && labDone;
+            const modMeta = localizeModule(mod);
 
             return (
               <article
@@ -177,10 +178,10 @@ export const CurriculumView: React.FC<CurriculumViewProps> = ({
                   <div className="space-y-2 max-w-3xl">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-400">
                       <span className="font-mono text-slate-300">
-                        Module {String(mod.number).padStart(2, '0')}
+                        {t.nav.moduleWord} {String(mod.number).padStart(2, '0')}
                       </span>
                       <span aria-hidden="true">·</span>
-                      <span>{mod.phase}</span>
+                      <span>{modMeta.phase}</span>
                       <span aria-hidden="true">·</span>
                       <span className="tabular-nums">{mod.durationMinutes} min</span>
                       <span aria-hidden="true">·</span>
@@ -194,20 +195,20 @@ export const CurriculumView: React.FC<CurriculumViewProps> = ({
                         }
                       >
                         {fullyDone
-                          ? 'Module validé (Cours + Labo)'
+                          ? t.curriculum.statusValidated
                           : courseDone
-                          ? 'Cours validé — Labo requis'
-                          : 'En cours — Cours requis'}
+                          ? t.curriculum.statusLabNeeded
+                          : t.curriculum.statusCourseNeeded}
                       </span>
                     </div>
 
                     <h3 className="text-xl font-semibold text-slate-50">
-                      {String(mod.number).padStart(2, '0')}. {mod.title}
+                      {String(mod.number).padStart(2, '0')}. {modMeta.title}
                     </h3>
-                    <p className="text-sm text-slate-300 leading-relaxed">{mod.subtitle}</p>
+                    <p className="text-sm text-slate-300 leading-relaxed">{modMeta.subtitle}</p>
 
                     <div className="text-xs text-slate-400 pt-1">
-                      Compétences : {mod.skills.join(' · ')}
+                      {t.curriculum.skillsLabel} {mod.skills.join(' · ')}
                     </div>
                   </div>
 
@@ -227,7 +228,7 @@ export const CurriculumView: React.FC<CurriculumViewProps> = ({
                       ) : (
                         <BookOpen className="w-4 h-4" />
                       )}
-                      {courseDone ? 'Revoir le cours' : 'Suivre le cours'}
+                      {courseDone ? t.curriculum.reviewCourse : t.curriculum.takeCourse}
                     </button>
 
                     <button
@@ -250,10 +251,10 @@ export const CurriculumView: React.FC<CurriculumViewProps> = ({
                         <Terminal className="w-4 h-4" />
                       )}
                       {!courseDone
-                        ? 'Labo verrouillé'
+                        ? t.curriculum.labLocked
                         : labDone
-                        ? 'Refaire le labo'
-                        : 'Lancer le labo réel'}
+                        ? t.curriculum.redoLab
+                        : t.curriculum.launchRealLab}
                     </button>
                   </div>
                 </div>
@@ -271,20 +272,15 @@ export const CurriculumView: React.FC<CurriculumViewProps> = ({
               </div>
               <div className="space-y-1">
                 <div className="text-sm font-semibold text-slate-200">
-                  {hiddenRemainingCount}{' '}
-                  {hiddenRemainingCount > 1
-                    ? 'modules suivants masqués et verrouillés'
-                    : 'module suivant masqué et verrouillé'}
+                  {t.curriculum.hiddenModulesTitle(hiddenRemainingCount)}
                 </div>
                 <p className="text-xs text-slate-400 leading-relaxed max-w-2xl">
-                  Conformément au règlement du stage, le contenu du module {unlockedCount + 1} ne
-                  s’affiche qu’après validation complète du cours théorique et du laboratoire pratique
-                  du module {unlockedCount}.
+                  {t.curriculum.hiddenModulesDesc(unlockedCount + 1, unlockedCount)}
                 </p>
               </div>
             </div>
             <div className="text-xs font-mono text-slate-500 whitespace-nowrap shrink-0">
-              Prérequis : Module {String(unlockedCount).padStart(2, '0')} (Cours + Labo)
+              {t.curriculum.prereqLabel(String(unlockedCount).padStart(2, '0'))}
             </div>
           </div>
         )}

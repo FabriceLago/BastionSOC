@@ -18,6 +18,7 @@ import { IncidentTicketWriterView } from './IncidentTicketWriterView';
 import { PurpleTeamView } from './PurpleTeamView';
 import { CertPracticalLabsView } from './CertPracticalLabsView';
 import { ThreatHuntingView } from './ThreatHuntingView';
+import { useI18n } from '../../i18n/I18nContext';
 
 interface TerrainSocViewProps {
   opsProgress: OpsProgress;
@@ -52,17 +53,18 @@ export const TerrainSocView: React.FC<TerrainSocViewProps> = ({
   onPassCertLab,
   onPassHunt
 }) => {
+  const { t } = useI18n();
   const [subTab, setSubTab] = useState<OpsSubTab>('garde');
 
   const tabs: Array<{ id: OpsSubTab; label: string; icon: React.ReactNode }> = [
-    { id: 'garde', label: 'Garde de Nuit', icon: <Moon className="w-3.5 h-3.5" /> },
-    { id: 'detection', label: 'KQL / SPL / Sigma', icon: <Code2 className="w-3.5 h-3.5" /> },
-    { id: 'tickets', label: 'Rapports & Escalade', icon: <FileText className="w-3.5 h-3.5" /> },
-    { id: 'purple', label: 'Mode Purple Team', icon: <Swords className="w-3.5 h-3.5" /> },
-    { id: 'chasse', label: 'Threat Hunting', icon: <Crosshair className="w-3.5 h-3.5" /> },
-    { id: 'certlabs', label: 'Labos OSCP / CEH / ISO', icon: <Terminal className="w-3.5 h-3.5" /> },
-    { id: 'entretien', label: 'Entretien SOC', icon: <Briefcase className="w-3.5 h-3.5" /> },
-    { id: 'flashcards', label: 'Flashcards', icon: <Layers className="w-3.5 h-3.5" /> }
+    { id: 'garde', label: t.terrain.tabs.garde, icon: <Moon className="w-3.5 h-3.5" /> },
+    { id: 'detection', label: t.terrain.tabs.detection, icon: <Code2 className="w-3.5 h-3.5" /> },
+    { id: 'tickets', label: t.terrain.tabs.tickets, icon: <FileText className="w-3.5 h-3.5" /> },
+    { id: 'purple', label: t.terrain.tabs.purple, icon: <Swords className="w-3.5 h-3.5" /> },
+    { id: 'chasse', label: t.terrain.tabs.chasse, icon: <Crosshair className="w-3.5 h-3.5" /> },
+    { id: 'certlabs', label: t.terrain.tabs.certlabs, icon: <Terminal className="w-3.5 h-3.5" /> },
+    { id: 'entretien', label: t.terrain.tabs.entretien, icon: <Briefcase className="w-3.5 h-3.5" /> },
+    { id: 'flashcards', label: t.terrain.tabs.flashcards, icon: <Layers className="w-3.5 h-3.5" /> }
   ];
 
   return (
@@ -71,13 +73,11 @@ export const TerrainSocView: React.FC<TerrainSocViewProps> = ({
       <div className="space-y-5 pb-5 border-b border-slate-800/80">
         <div>
           <div className="text-xs font-medium text-sky-400">
-            Entraînement opérationnel continu · Réflexes SOC L1, L2, Red/Blue &amp; Audit
+            {t.terrain.eyebrow}
           </div>
-          <h1 className="text-3xl font-bold text-slate-50 mt-1">Terrain SOC</h1>
+          <h1 className="text-3xl font-bold text-slate-50 mt-1">{t.terrain.title}</h1>
           <p className="text-sm text-slate-400 mt-1 max-w-3xl">
-            Entraînez vos réflexes sur 8 ateliers terrain : permanence SLA, détection KQL/SPL/Sigma,
-            rédaction de rapports d’incident, mode Purple Team, Threat Hunting libre, mini-labos
-            OSCP/CEH/ISO 27001, entretien technique et flashcards.
+            {t.terrain.desc}
           </p>
         </div>
 

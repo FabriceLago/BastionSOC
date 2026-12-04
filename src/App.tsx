@@ -26,8 +26,10 @@ import {
   fetchSession,
   saveServerProgress
 } from './utils/apiClient';
+import { useI18n } from './i18n/I18nContext';
 
 export default function App() {
+  const { t, localizeModule } = useI18n();
   const [progress, setProgress] = useState<TraineeProgress>(loadSafeProgress);
   const [activeTab, setActiveTab] = useState<AppTab>('parcours');
   const [selectedModuleId, setSelectedModuleId] = useState<string | null>(null);
@@ -323,8 +325,8 @@ export default function App() {
   const activeNum = String(activeModule.number).padStart(2, '0');
   const resumeLabel =
     frontierState?.coursePassed && !frontierState?.labPassed
-      ? `Labo ${frontierNum}`
-      : `Module ${frontierNum}`;
+      ? `${t.nav.labWord} ${frontierNum}`
+      : `${t.nav.moduleWord} ${frontierNum}`;
 
   return (
     <div className="min-h-screen bg-[#0B0F17] text-[#E6EDF3] flex flex-col">
@@ -332,7 +334,7 @@ export default function App() {
         activeTab={activeTab}
         onNavigate={handleNavigate}
         onResumeActive={handleResumeActive}
-        resumeLabel={`Reprendre ${resumeLabel}`}
+        resumeLabel={`${t.nav.resumePrefix} ${resumeLabel}`}
       />
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
@@ -383,12 +385,10 @@ export default function App() {
                 <Lock className="w-6 h-6" />
               </div>
               <h2 className="text-xl font-bold text-slate-50">
-                Labo {activeNum} verrouillé par le Maître de Stage
+                {t.app.lockedLabTitle(activeNum)}
               </h2>
               <p className="text-sm text-slate-300 leading-relaxed">
-                Vous devez d’abord suivre le cours du Module {activeNum} ({activeModule.title}) et
-                réussir le contrôle théorique (minimum {activeModule.passScorePercent}%) avant d’accéder
-                à la simulation pratique.
+                {t.app.lockedLabDesc(activeNum, localizeModule(activeModule).title, activeModule.passScorePercent)}
               </p>
               <button
                 type="button"
@@ -396,7 +396,7 @@ export default function App() {
                 className="px-5 py-2.5 text-sm font-semibold bg-sky-600 hover:bg-sky-500 text-white rounded-lg inline-flex items-center gap-2 transition-colors whitespace-nowrap"
               >
                 <BookOpen className="w-4 h-4" />
-                Ouvrir le cours du Module {activeNum}
+                {t.app.openModuleCourse(activeNum)}
               </button>
             </div>
           )
@@ -448,11 +448,11 @@ export default function App() {
 
       <footer className="border-t border-slate-800/80 py-6 mt-12">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-wrap items-center justify-between gap-4 text-xs text-slate-500">
-          <span>Bastion SOC — Académie opérationnelle Analyste SOC L1 &amp; L2</span>
+          <span>{t.app.footerBrand}</span>
           <span>
             {session.authenticated && session.user
-              ? `Connecté : ${session.user.displayName} (synchronisé en base sécurisée)`
-              : 'Progression sauvegardée localement · Connectez-vous pour synchroniser'}
+              ? t.app.footerConnected(session.user.displayName)
+              : t.app.footerLocal}
           </span>
         </div>
       </footer>
