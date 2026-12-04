@@ -263,7 +263,16 @@ export async function uploadEvidenceFile(payload: {
 }
 
 export async function claimAdminRole(passcode: string): Promise<{ ok: boolean; user: AuthUser }> {
-  return apiRequest('/api/admin/claim', { method: 'POST', body: { passcode } });
+  const res = await apiRequest<{
+    ok: boolean;
+    user: AuthUser;
+    csrfToken?: string;
+    sessionToken?: string;
+  }>('/api/admin/claim', { method: 'POST', body: { passcode } });
+  if (res.csrfToken) {
+    setSessionTokens(res.csrfToken, res.sessionToken);
+  }
+  return { ok: res.ok, user: res.user };
 }
 
 export async function fetchAdminOverview(): Promise<AdminOverviewData> {

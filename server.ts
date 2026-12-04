@@ -3,16 +3,15 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import express, { NextFunction, Request, Response } from 'express';
+import express from 'express';
+import type { NextFunction, Request, Response } from 'express';
 import {
   UPLOADS_DIR,
-  DbSecurityEvent,
-  DbSession,
-  DbUser,
   db,
   logSecurityEvent,
   purgeExpiredTokens
 } from './server/db.ts';
+import type { DbSecurityEvent, DbSession, DbUser } from './server/db.ts';
 import {
   MAX_UPLOAD_BYTES,
   MemoryRateLimiter,
@@ -32,6 +31,7 @@ import {
   parseCookieHeader,
   resolveConfinedPath,
   sanitizeDisplayName,
+  sanitizeServerProgress,
   sha256Hex,
   timingSafeStringEqual,
   validateEvidenceFile,
@@ -43,6 +43,10 @@ import {
 const rootDir = path.dirname(fileURLToPath(import.meta.url));
 const isProduction = process.env.NODE_ENV === 'production';
 const PORT = Number(process.env.PORT || 3000);
+const SAFE_HOST_PATTERN = /^[a-z0-9.-]+(:\d{1,5})?$/i;
+
+// Constant-time dummy scrypt hash used when an email is not found to prevent timing enumeration
+const DUMMY_PASSWORD_HASH = hashPassword('Bastion#DummyTimingGuard2026!');
 
 // Environment verification (never log actual secret values)
 const SESSION_SIGNING_KEY =
@@ -51,27 +55,58 @@ const SESSION_SIGNING_KEY =
     : crypto.randomBytes(32).toString('hex');
 
 const ENV_ADMIN_PASSCODE = (process.env.ADMIN_PASSCODE || '').trim();
-const APP_URL = (process.env.APP_URL || '').trim();
+const RAW_APP_URL = (process.env.APP_URL || '').trim();
+
+let CONFIGURED_APP_ORIGIN: string | null = null;
+let CONFIGURED_APP_HOST: string | null = null;
+if (RAW_APP_URL && RAW_APP_URL !== 'MY_APP_URL') {
+  try {
+    const parsed = new URL(RAW_APP_URL);
+    if (parsed.protocol === 'https:' || (!isProduction && parsed.protocol === 'http:')) {
+      CONFIGURED_APP_ORIGIN = parsed.origin;
+      CONFIGURED_APP_HOST = parsed.host;
+    }
+  } catch {
+    // Ignore malformed APP_URL
+  }
+}
+
 const EXTRA_ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || '')
   .split(',')
   .map((o) => o.trim())
-  .filter(Boolean);
+  .filter((o) => {
+    if (!o) return false;
+    try {
+      const parsed = new URL(o);
+      return parsed.protocol === 'https:' || (!isProduction && parsed.protocol === 'http:');
+    } catch {
+      return false;
+    }
+  })
+  .map((o) => new URL(o).origin);
+
+function extractValidatedHost(raw: string | string[] | undefined): string | null {
+  if (!raw) return null;
+  const first = (Array.isArray(raw) ? raw[0] : raw).split(',')[0].trim();
+  if (!first || first.length > 255 || !SAFE_HOST_PATTERN.test(first)) {
+    return null;
+  }
+  return first;
+}
 
 function buildAllowedOrigins(req: Request): Set<string> {
   const allowed = new Set<string>(EXTRA_ALLOWED_ORIGINS);
-  if (APP_URL) {
-    try {
-      allowed.add(new URL(APP_URL).origin);
-    } catch {
-      // Ignore invalid APP_URL
-    }
+  if (CONFIGURED_APP_ORIGIN) {
+    allowed.add(CONFIGURED_APP_ORIGIN);
   }
-  const forwardedHost = req.headers['x-forwarded-host'];
-  const host = (Array.isArray(forwardedHost) ? forwardedHost[0] : forwardedHost) || req.headers.host;
-  if (host) {
-    allowed.add(`https://${host}`);
-    if (!isProduction) {
-      allowed.add(`http://${host}`);
+  // In production with an explicit APP_URL, only allow configured origins (do not trust dynamic forwarded headers)
+  if (!isProduction || !CONFIGURED_APP_ORIGIN) {
+    const host = extractValidatedHost(req.headers['x-forwarded-host']) || extractValidatedHost(req.headers.host);
+    if (host) {
+      allowed.add(`https://${host}`);
+      if (!isProduction) {
+        allowed.add(`http://${host}`);
+      }
     }
   }
   if (!isProduction) {
@@ -108,9 +143,9 @@ const globalApiLimiter = new MemoryRateLimiter(60_000, 120); // 120 req/min/IP
 const authStrictLimiter = new MemoryRateLimiter(15 * 60_000, 15); // 15 req/15min/IP
 const uploadLimiter = new MemoryRateLimiter(15 * 60_000, 20); // 20 uploads/15min/IP
 
-// Exposed sensitive path probes (blocked unconditionally)
+// Exposed sensitive path probes (evaluated on URL-decoded, normalized paths)
 const EXPOSED_PATH_PATTERN =
-  /^\/(\.env|\.git|data\/|server\/|server\.ts|package\.json|package-lock\.json|bun\.lock|tsconfig\.json|.*\.db$|.*\.sqlite|.*\.bak$|.*\.sql$)/i;
+  /^\/(\.env|\.git|\.gitignore|data(\/|$)|server(\/|$)|server\.ts|vite\.config\.ts|vercel\.json|metadata\.json|package\.json|package-lock\.json|bun\.lock|tsconfig\.json|node_modules(\/|$)|.*\.(db|db-wal|db-shm|sqlite|sqlite-wal|sqlite-shm|bak|sql|pem|key|log)$)/i;
 
 function resolveSession(req: Request): AuthContext | null {
   const cookies = parseCookieHeader(req.headers.cookie);
@@ -135,6 +170,7 @@ function resolveSession(req: Request): AuthContext | null {
          u.id AS u_id, u.email AS u_email, u.display_name AS u_display_name,
          u.password_hash AS u_password_hash, u.role AS u_role,
          u.totp_secret_enc AS u_totp_secret_enc, u.totp_enabled AS u_totp_enabled,
+         u.totp_last_used_step AS u_totp_last_used_step,
          u.failed_login_attempts AS u_failed_login_attempts,
          u.locked_until AS u_locked_until, u.created_at AS u_created_at, u.updated_at AS u_updated_at
        FROM sessions s
@@ -164,6 +200,7 @@ function resolveSession(req: Request): AuthContext | null {
       role: row.u_role === 'admin' ? 'admin' : 'trainee',
       totp_secret_enc: row.u_totp_secret_enc ? String(row.u_totp_secret_enc) : null,
       totp_enabled: Number(row.u_totp_enabled || 0),
+      totp_last_used_step: row.u_totp_last_used_step === null || row.u_totp_last_used_step === undefined ? null : Number(row.u_totp_last_used_step),
       failed_login_attempts: Number(row.u_failed_login_attempts || 0),
       locked_until: row.u_locked_until === null ? null : Number(row.u_locked_until),
       created_at: String(row.u_created_at),
@@ -223,8 +260,17 @@ function verifyUserSecondFactor(user: DbUser, submittedCode: string): { ok: bool
 
   if (user.totp_secret_enc) {
     const secret = decryptSecret(user.totp_secret_enc, SESSION_SIGNING_KEY);
-    if (secret && verifyTotpCode(secret, trimmed, 1)) {
-      return { ok: true, method: 'totp' };
+    if (secret) {
+      const check = verifyTotpCode(secret, trimmed, 1, Date.now(), user.totp_last_used_step);
+      if (check.valid && check.step !== null) {
+        // Persist last used 30s time step to block TOTP replay within the validity window
+        db.prepare('UPDATE users SET totp_last_used_step = ?, updated_at = ? WHERE id = ?').run(
+          check.step,
+          new Date().toISOString(),
+          user.id
+        );
+        return { ok: true, method: 'totp' };
+      }
     }
   }
 
@@ -254,34 +300,55 @@ export async function createServer() {
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
 
-  // 1. Force HTTPS in production (behind reverse proxy)
+  // 1. Force HTTPS in production (protected against Host Header Injection & open redirects)
   app.use((req, res, next) => {
     if (isProduction && !isRequestHttps(req)) {
-      const host = req.headers.host || '';
-      const isLocal = host.startsWith('localhost') || host.startsWith('127.0.0.1');
-      if (!isLocal && host) {
-        return res.redirect(301, `https://${host}${req.originalUrl}`);
+      const targetHost = CONFIGURED_APP_HOST || extractValidatedHost(req.headers.host);
+      const isLocal = Boolean(targetHost && (targetHost.startsWith('localhost') || targetHost.startsWith('127.0.0.1')));
+      if (!isLocal && targetHost) {
+        const safePath = '/' + (req.originalUrl || '/').replace(/^\/+/, '');
+        return res.redirect(301, `https://${targetHost}${safePath}`);
       }
     }
     return next();
   });
 
-  // 2. Block exposed sensitive files & log reconnaissance probes
+  // 2. Block exposed sensitive files, URL-encoded bypasses, null bytes & path traversal probes
   app.use((req, res, next) => {
-    if (EXPOSED_PATH_PATTERN.test(req.path)) {
+    let decodedPath: string;
+    try {
+      decodedPath = decodeURIComponent(req.path);
+    } catch {
+      logSecurityEvent({
+        eventType: 'MALFORMED_PATH_PROBE',
+        severity: 'HIGH',
+        ip: getClientIp(req),
+        path: req.path,
+        details: `Chemin encodé malformé bloqué (${req.method} ${req.path}).`
+      });
+      return res.status(400).json({ error: 'Chemin de requête invalide.' });
+    }
+
+    const normalizedPath = decodedPath.replace(/\\/g, '/').replace(/\/+/g, '/');
+    const hasTraversalOrNull =
+      normalizedPath.includes('\u0000') ||
+      normalizedPath.split('/').includes('..') ||
+      req.originalUrl.includes('%00');
+
+    if (hasTraversalOrNull || EXPOSED_PATH_PATTERN.test(normalizedPath)) {
       logSecurityEvent({
         eventType: 'EXPOSED_FILE_PROBE',
         severity: 'HIGH',
         ip: getClientIp(req),
-        path: req.path,
-        details: `Tentative d'accès bloquée sur un chemin sensible (${req.method} ${req.path}).`
+        path: normalizedPath.slice(0, 160),
+        details: `Tentative d'accès bloquée sur un chemin sensible (${req.method} ${normalizedPath.slice(0, 120)}).`
       });
       return res.status(404).json({ error: 'Ressource introuvable.' });
     }
     return next();
   });
 
-  // 3. Hardened Security Headers (CSP compatible with Vite dev and strict in prod)
+  // 3. Hardened Security Headers (CSP compatible with Vite dev and strict in prod, iframe-safe)
   app.use((req, res, next) => {
     const csp = isProduction
       ? "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests"
@@ -291,6 +358,8 @@ export async function createServer() {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=()');
+    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+    res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
     res.setHeader('X-DNS-Prefetch-Control', 'off');
     if (isRequestHttps(req) || isProduction) {
       res.setHeader('Strict-Transport-Security', 'max-age=63072000; includeSubDomains; preload');
@@ -467,23 +536,26 @@ export async function createServer() {
   // ==================== AUTH ROUTES ====================
 
   app.get('/api/health', (_req, res) => {
-    res.json({
+    if (isProduction) {
+      return res.json({ status: 'ok' });
+    }
+    return res.json({
       status: 'ok',
-      mode: isProduction ? 'production' : 'development',
-      database: 'sqlite-parameterized',
-      httpsEnforced: isProduction
+      mode: 'development',
+      httpsEnforcedInProd: true
     });
   });
 
   app.get('/api/auth/me', (req: AuthedRequest, res) => {
     purgeExpiredTokens();
     if (!req.auth) {
+      // Do not leak admin bootstrap/config state to unauthenticated callers
       return res.json({
         authenticated: false,
         user: null,
         csrfToken: null,
-        adminClaimed: hasAnyAdmin(),
-        envAdminPasscodeConfigured: ENV_ADMIN_PASSCODE.length > 0
+        adminClaimed: false,
+        envAdminPasscodeConfigured: false
       });
     }
     return res.json({
@@ -557,6 +629,8 @@ export async function createServer() {
 
     const user = db.prepare('SELECT * FROM users WHERE email = ?').get(email) as unknown as DbUser | undefined;
     if (!user) {
+      // Run constant-work scrypt verification against dummy hash to prevent timing-based email enumeration
+      verifyPassword(password, DUMMY_PASSWORD_HASH);
       logSecurityEvent({
         eventType: 'LOGIN_FAILED',
         severity: 'MEDIUM',
@@ -715,7 +789,8 @@ export async function createServer() {
     }
 
     const secret = decryptSecret(user.totp_secret_enc, SESSION_SIGNING_KEY);
-    if (!secret || !verifyTotpCode(secret, code, 1)) {
+    const totpCheck = secret ? verifyTotpCode(secret, code, 1, Date.now(), user.totp_last_used_step) : { valid: false, step: null };
+    if (!totpCheck.valid || totpCheck.step === null) {
       logSecurityEvent({
         eventType: 'TWO_FACTOR_ENABLE_FAILED',
         severity: 'MEDIUM',
@@ -730,7 +805,11 @@ export async function createServer() {
     const nowIso = new Date().toISOString();
     const recoveryCodes = generateRecoveryCodes(8);
 
-    db.prepare('UPDATE users SET totp_enabled = 1, updated_at = ? WHERE id = ?').run(nowIso, user.id);
+    db.prepare('UPDATE users SET totp_enabled = 1, totp_last_used_step = ?, updated_at = ? WHERE id = ?').run(
+      totpCheck.step,
+      nowIso,
+      user.id
+    );
     db.prepare('DELETE FROM user_recovery_codes WHERE user_id = ?').run(user.id);
 
     const insertCode = db.prepare(
@@ -1009,12 +1088,20 @@ export async function createServer() {
   });
 
   app.put('/api/progress', requireAuth, (req: AuthedRequest, res) => {
-    const body = req.body?.progress;
-    if (!body || typeof body !== 'object' || Array.isArray(body)) {
-      return res.status(400).json({ error: 'Format de progression invalide.' });
+    const checked = sanitizeServerProgress(req.body?.progress);
+    if (!checked.ok) {
+      logSecurityEvent({
+        eventType: 'PROGRESS_VALIDATION_REJECTED',
+        severity: 'MEDIUM',
+        ip: getClientIp(req),
+        userId: req.auth!.user.id,
+        path: req.originalUrl,
+        details: `Payload de progression rejeté : ${checked.error}`
+      });
+      return res.status(400).json({ error: checked.error });
     }
 
-    const serialized = JSON.stringify(body);
+    const serialized = JSON.stringify(checked.data);
     if (serialized.length > 80_000) {
       return res.status(413).json({ error: 'Charge utile de progression trop volumineuse.' });
     }
@@ -1211,16 +1298,25 @@ export async function createServer() {
     );
     const updated = db.prepare('SELECT * FROM users WHERE id = ?').get(user.id) as unknown as DbUser;
 
+    // Rotate session & CSRF tokens across privilege escalation boundary (prevent session fixation)
+    db.prepare('DELETE FROM sessions WHERE id = ?').run(req.auth!.session.id);
+    const rotated = issueSession(req, res, updated);
+
     logSecurityEvent({
       eventType: 'ADMIN_ROLE_GRANTED',
       severity: 'MEDIUM',
       ip,
       userId: user.id,
       path: req.originalUrl,
-      details: `Rôle administrateur accordé après vérification à ${user.email}.`
+      details: `Rôle administrateur accordé après vérification à ${user.email} (session régénérée).`
     });
 
-    return res.json({ ok: true, user: serializePublicUser(updated) });
+    return res.json({
+      ok: true,
+      user: serializePublicUser(updated),
+      csrfToken: rotated.csrfToken,
+      sessionToken: rotated.sessionToken
+    });
   });
 
   app.get('/api/admin/overview', requireAdmin, (_req, res) => {
@@ -1248,7 +1344,7 @@ export async function createServer() {
         httpsEnforcedInProd: true,
         sessionSecretFromEnv: Boolean(process.env.SESSION_SECRET && process.env.SESSION_SECRET.length >= 32),
         adminPasscodeFromEnv: ENV_ADMIN_PASSCODE.length > 0,
-        appUrlConfigured: APP_URL.length > 0,
+        appUrlConfigured: Boolean(CONFIGURED_APP_ORIGIN),
         corsRestricted: true,
         parameterizedSql: true,
         csrfProtected: true,

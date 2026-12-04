@@ -16,6 +16,14 @@ export const ALLOWED_UPLOAD_MIMES = new Set([
   'image/png',
   'image/jpeg'
 ]);
+export const EXTENSION_TO_MIMES: Record<string, Set<string>> = {
+  '.txt': new Set(['text/plain']),
+  '.log': new Set(['text/plain']),
+  '.json': new Set(['application/json', 'text/plain']),
+  '.png': new Set(['image/png']),
+  '.jpg': new Set(['image/jpeg']),
+  '.jpeg': new Set(['image/jpeg'])
+};
 
 /**
  * Hash a password with Node's native scrypt + 16-byte random salt.
@@ -163,12 +171,27 @@ export function validateEvidenceFile(params: {
     };
   }
 
-  // Block executable / script signatures (MZ Windows PE, ELF Linux, Mach-O, HTML/SVG/PHP)
+  const allowedMimesForExt = EXTENSION_TO_MIMES[ext];
+  if (!allowedMimesForExt || !allowedMimesForExt.has(params.mimeType)) {
+    return {
+      ok: false,
+      reason: `Incohérence entre l'extension (${ext}) et le type MIME (${params.mimeType}).`,
+      suspicious: true
+    };
+  }
+
+  // Block executable / archive / script signatures (MZ PE, ELF, ZIP, Mach-O, shebang)
   const head4 = params.buffer.subarray(0, 4);
+  const isMachO =
+    (head4[0] === 0xca && head4[1] === 0xfe && head4[2] === 0xba && head4[3] === 0xbe) ||
+    (head4[0] === 0xfe && head4[1] === 0xed && head4[2] === 0xfa && (head4[3] === 0xce || head4[3] === 0xcf)) ||
+    ((head4[0] === 0xce || head4[0] === 0xcf) && head4[1] === 0xfa && head4[2] === 0xed && head4[3] === 0xfe);
+
   if (
     (head4[0] === 0x4d && head4[1] === 0x5a) || // MZ (PE/EXE/DLL)
     (head4[0] === 0x7f && head4[1] === 0x45 && head4[2] === 0x4c && head4[3] === 0x46) || // ELF
-    (head4[0] === 0x50 && head4[1] === 0x4b && head4[2] === 0x03 && head4[3] === 0x04) // ZIP/DOCX/JAR
+    (head4[0] === 0x50 && head4[1] === 0x4b && head4[2] === 0x03 && head4[3] === 0x04) || // ZIP/DOCX/JAR
+    isMachO
   ) {
     return {
       ok: false,
@@ -212,12 +235,15 @@ export function validateEvidenceFile(params: {
       return { ok: false, reason: 'Structure JSON invalide.', suspicious: false };
     }
   } else {
-    // .txt or .log: must be clean UTF-8 text without null bytes or HTML script tags
+    // .txt or .log: must be clean UTF-8 text without null bytes, shebangs, or active HTML/script payloads
     if (params.buffer.includes(0x00)) {
       return { ok: false, reason: 'Octets nuls binaires détectés dans un fichier texte.', suspicious: true };
     }
-    const sample = params.buffer.subarray(0, 4096).toString('utf8');
-    if (/<script[\s>]|<svg[\s>]|<!doctype\s+html/i.test(sample)) {
+    const fullText = params.buffer.toString('utf8');
+    if (fullText.startsWith('#!')) {
+      return { ok: false, reason: 'Script exécutable (shebang) bloqué dans un fichier texte.', suspicious: true };
+    }
+    if (/<script[\s>]|<svg[\s>]|<iframe[\s>]|<!doctype\s+html|javascript:|on(error|load)\s*=/i.test(fullText)) {
       return { ok: false, reason: 'Balises HTML/Script actives bloquées dans un fichier de log.', suspicious: true };
     }
   }
@@ -247,11 +273,13 @@ export function resolveConfinedPath(baseDir: string, filename: string): string |
  */
 export class MemoryRateLimiter {
   private readonly hits = new Map<string, number[]>();
+  private readonly windowMs: number;
+  private readonly maxRequests: number;
 
-  constructor(
-    private readonly windowMs: number,
-    private readonly maxRequests: number
-  ) {}
+  constructor(windowMs: number, maxRequests: number) {
+    this.windowMs = windowMs;
+    this.maxRequests = maxRequests;
+  }
 
   check(key: string): { allowed: boolean; remaining: number; retryAfterSec: number } {
     const now = Date.now();
@@ -348,17 +376,23 @@ export function verifyTotpCode(
   base32Secret: string,
   submittedCode: string,
   windowSteps = 1,
-  timestampMs = Date.now()
-): boolean {
+  timestampMs = Date.now(),
+  lastUsedStep?: number | null
+): { valid: boolean; step: number | null } {
   const cleanCode = submittedCode.replace(/\s+/g, '');
-  if (!/^\d{6}$/.test(cleanCode)) return false;
+  if (!/^\d{6}$/.test(cleanCode)) return { valid: false, step: null };
+  const currentStep = Math.floor(timestampMs / 1000 / 30);
   for (let delta = -windowSteps; delta <= windowSteps; delta++) {
-    const candidate = generateTotpCode(base32Secret, timestampMs + delta * 30_000);
+    const step = currentStep + delta;
+    if (typeof lastUsedStep === 'number' && step <= lastUsedStep) {
+      continue; // Block TOTP replay within the same or older 30s time step
+    }
+    const candidate = generateTotpCode(base32Secret, step * 30_000);
     if (timingSafeStringEqual(cleanCode, candidate)) {
-      return true;
+      return { valid: true, step };
     }
   }
-  return false;
+  return { valid: false, step: null };
 }
 
 export function buildOtpAuthUri(issuer: string, email: string, secret: string): string {
@@ -418,4 +452,140 @@ export function generateRecoveryCodes(count = 8): string[] {
 export function normalizeRecoveryCode(code: string): string {
   return code.toUpperCase().replace(/[^A-Z0-9]/g, '');
 }
+
+// ==================== SERVER-SIDE PROGRESS SCHEMA SANITIZER ====================
+
+const FORBIDDEN_OBJECT_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const SAFE_ID_PATTERN = /^[a-zA-Z0-9_-]{1,64}$/;
+
+function isPlainObject(v: unknown): v is Record<string, unknown> {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return false;
+  const proto = Object.getPrototypeOf(v);
+  return proto === Object.prototype || proto === null;
+}
+
+function clampServerPct(v: unknown): number {
+  if (typeof v !== 'number' || !Number.isFinite(v)) return 0;
+  return Math.max(0, Math.min(100, Math.round(v)));
+}
+
+function clampServerInt(v: unknown, max: number): number {
+  if (typeof v !== 'number' || !Number.isFinite(v)) return 0;
+  return Math.max(0, Math.min(max, Math.floor(v)));
+}
+
+function sanitizeSafeIdArray(raw: unknown, maxItems: number): string[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of raw) {
+    if (typeof item === 'string' && SAFE_ID_PATTERN.test(item) && !seen.has(item)) {
+      seen.add(item);
+      out.push(item);
+      if (out.length >= maxItems) break;
+    }
+  }
+  return out;
+}
+
+function sanitizeShortText(raw: unknown, maxLen: number): string {
+  if (typeof raw !== 'string') return '';
+  return raw.replace(/[\u0000-\u001F\u007F<>]/g, '').trim().slice(0, maxLen);
+}
+
+/**
+ * Strictly validate and sanitize client-submitted TraineeProgress before storing in SQLite.
+ * Blocks prototype pollution, unbounded arrays, out-of-range scores, and HTML/script payloads.
+ */
+export function sanitizeServerProgress(raw: unknown): { ok: true; data: Record<string, unknown> } | { ok: false; error: string } {
+  if (!isPlainObject(raw)) {
+    return { ok: false, error: 'Objet de progression invalide.' };
+  }
+
+  for (const key of Object.keys(raw)) {
+    if (FORBIDDEN_OBJECT_KEYS.has(key)) {
+      return { ok: false, error: 'Clé interdite détectée dans la progression.' };
+    }
+  }
+
+  // 1. Modules map
+  const cleanModules: Record<string, unknown> = {};
+  if (isPlainObject(raw.modules)) {
+    let modCount = 0;
+    for (const [modId, entry] of Object.entries(raw.modules)) {
+      if (modCount >= 30) break;
+      if (FORBIDDEN_OBJECT_KEYS.has(modId) || !SAFE_ID_PATTERN.test(modId) || !isPlainObject(entry)) {
+        continue;
+      }
+      const coursePassed = entry.coursePassed === true;
+      const labPassed = coursePassed && entry.labPassed === true;
+      const bestQuizScore = clampServerPct(entry.bestQuizScore);
+      const completedAt =
+        typeof entry.completedAt === 'string' && !Number.isNaN(Date.parse(entry.completedAt))
+          ? sanitizeShortText(entry.completedAt, 40)
+          : undefined;
+      cleanModules[modId] = {
+        coursePassed,
+        bestQuizScore,
+        labPassed,
+        ...(completedAt ? { completedAt } : {})
+      };
+      modCount++;
+    }
+  }
+
+  // 2. Certification attempts
+  const cleanCertAttempts: Array<Record<string, unknown>> = [];
+  if (Array.isArray(raw.certAttempts)) {
+    for (const item of raw.certAttempts) {
+      if (cleanCertAttempts.length >= 100) break;
+      if (!isPlainObject(item)) continue;
+      const certId = typeof item.certId === 'string' && SAFE_ID_PATTERN.test(item.certId) ? item.certId : '';
+      if (!certId) continue;
+      const mode = item.mode === 'examen' || item.mode === 'entrainement' ? item.mode : 'examen';
+      const totalCount = Math.max(1, clampServerInt(item.totalCount, 200));
+      const correctCount = clampServerInt(item.correctCount, totalCount);
+      cleanCertAttempts.push({
+        certId,
+        date: sanitizeShortText(item.date, 40) || '—',
+        mode,
+        scorePercent: clampServerPct(item.scorePercent),
+        passed: item.passed === true,
+        correctCount,
+        totalCount,
+        missedQuestionIds: sanitizeSafeIdArray(item.missedQuestionIds, 200)
+      });
+    }
+  }
+
+  // 3. Ops progress
+  const rawOps = isPlainObject(raw.ops) ? raw.ops : {};
+  const cleanOps = {
+    bestShiftScore:
+      rawOps.bestShiftScore === null || rawOps.bestShiftScore === undefined ? null : clampServerPct(rawOps.bestShiftScore),
+    shiftsCompleted: clampServerInt(rawOps.shiftsCompleted, 10_000),
+    passedDetectionIds: sanitizeSafeIdArray(rawOps.passedDetectionIds, 100),
+    bestInterviewScore:
+      rawOps.bestInterviewScore === null || rawOps.bestInterviewScore === undefined
+        ? null
+        : clampServerPct(rawOps.bestInterviewScore),
+    interviewsCompleted: clampServerInt(rawOps.interviewsCompleted, 10_000),
+    masteredFlashcardIds: sanitizeSafeIdArray(rawOps.masteredFlashcardIds, 1000),
+    missedCertQuestionIds: sanitizeSafeIdArray(rawOps.missedCertQuestionIds, 500),
+    passedTicketIds: sanitizeSafeIdArray(rawOps.passedTicketIds, 100),
+    completedPurpleIds: sanitizeSafeIdArray(rawOps.completedPurpleIds, 100),
+    passedCertLabIds: sanitizeSafeIdArray(rawOps.passedCertLabIds, 100),
+    passedHuntIds: sanitizeSafeIdArray(rawOps.passedHuntIds, 100)
+  };
+
+  return {
+    ok: true,
+    data: {
+      modules: cleanModules,
+      certAttempts: cleanCertAttempts,
+      ops: cleanOps
+    }
+  };
+}
+
 

@@ -13,11 +13,15 @@ fs.mkdirSync(UPLOADS_DIR, { recursive: true, mode: 0o700 });
 
 export const db = new DatabaseSync(DB_PATH);
 
-// Restrict database file permissions on POSIX filesystems
-try {
-  fs.chmodSync(DB_PATH, 0o600);
-} catch {
-  // Ignore on filesystems that do not support chmod
+// Restrict database and WAL/SHM file permissions on POSIX filesystems
+for (const filePath of [DB_PATH, `${DB_PATH}-wal`, `${DB_PATH}-shm`]) {
+  try {
+    if (fs.existsSync(filePath)) {
+      fs.chmodSync(filePath, 0o600);
+    }
+  } catch {
+    // Ignore on filesystems that do not support chmod
+  }
 }
 
 db.exec(`
@@ -33,6 +37,7 @@ db.exec(`
     role TEXT NOT NULL DEFAULT 'trainee' CHECK(role IN ('trainee', 'admin')),
     totp_secret_enc TEXT,
     totp_enabled INTEGER NOT NULL DEFAULT 0,
+    totp_last_used_step INTEGER,
     failed_login_attempts INTEGER NOT NULL DEFAULT 0,
     locked_until INTEGER,
     created_at TEXT NOT NULL,
@@ -124,6 +129,9 @@ try {
   if (!colNames.has('totp_enabled')) {
     db.exec('ALTER TABLE users ADD COLUMN totp_enabled INTEGER NOT NULL DEFAULT 0');
   }
+  if (!colNames.has('totp_last_used_step')) {
+    db.exec('ALTER TABLE users ADD COLUMN totp_last_used_step INTEGER');
+  }
 } catch {
   // Ignore if columns already exist
 }
@@ -136,6 +144,7 @@ export interface DbUser {
   role: 'trainee' | 'admin';
   totp_secret_enc: string | null;
   totp_enabled: number;
+  totp_last_used_step: number | null;
   failed_login_attempts: number;
   locked_until: number | null;
   created_at: string;
