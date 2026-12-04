@@ -247,6 +247,152 @@ export const CERTIFICATION_TRACKS: CertificationTrack[] = [
     ]
   },
   {
+    id: 'comptia-a-plus',
+    code: '220-1201 / 220-1202',
+    title: 'CompTIA A+ (Core 1 & Core 2)',
+    provider: 'CompTIA',
+    level: 'Fondamental IT & Support',
+    passingScorePercent: 75,
+    examDurationMinutes: 90,
+    description:
+      'Le socle indispensable avant ou en parallèle du SOC L1 : matériel PC/serveur, dépannage réseau TCP/IP, administration Windows & Linux, sécurité des postes et procédures opérationnelles.',
+    domains: [
+      'Matériel & Dépannage (Core 1)',
+      'Réseau & Virtualisation (Core 1)',
+      'Systèmes OS Windows/Linux (Core 2)',
+      'Sécurité & Procédures Opérationnelles (Core 2)'
+    ],
+    questions: [
+      {
+        id: 'aplus-1',
+        domain: 'Réseau & Virtualisation (Core 1)',
+        difficulty: 'Fondamental',
+        scenario: 'Un utilisateur n’a plus accès au réseau interne ni à Internet. La commande ipconfig affiche l’adresse IPv4 169.254.82.14 avec le masque 255.255.0.0.',
+        prompt: 'Quelle est la cause la plus probable de cet incident ?',
+        options: [
+          'Le serveur DNS est injoignable mais le bail DHCP est valide',
+          'Le poste ne parvient pas à contacter le serveur DHCP et s’est auto-attribué une adresse APIPA',
+          'La carte réseau est configurée en IPv6 uniquement',
+          'Le pare-feu bloque le port HTTPS 443'
+        ],
+        correctIndex: 1,
+        explanation:
+          'La plage 169.254.0.0/16 correspond à APIPA (Automatic Private IP Addressing). Windows l’attribue automatiquement lorsqu’aucun serveur DHCP ne répond (câble débranché, mauvais VLAN, service DHCP saturé ou arrêté).'
+      },
+      {
+        id: 'aplus-2',
+        domain: 'Matériel & Dépannage (Core 1)',
+        difficulty: 'Intermédiaire',
+        scenario: 'Un serveur de fichiers dispose de 4 disques SSD identiques de 2 To. L’équipe exige à la fois de bonnes performances en lecture et une tolérance à la panne d’au moins un disque tout en maximisant l’espace utile.',
+        prompt: 'Quel niveau de RAID matériel répond le mieux à ce besoin ?',
+        options: [
+          'RAID 0 (Striping sans parité)',
+          'RAID 1 (Mirroring sur 2 disques)',
+          'RAID 5 (Striping avec parité distribuée — 6 To utiles, tolérance de 1 disque)',
+          'JBOD (Just a Bunch of Disks)'
+        ],
+        correctIndex: 2,
+        explanation:
+          'Le RAID 5 nécessite au minimum 3 disques, offre une capacité utile de (N-1) disques (ici 6 To) et survit à la perte d’un disque grâce à la parité distribuée, contrairement au RAID 0 qui n’offre aucune redondance.'
+      },
+      {
+        id: 'aplus-3',
+        domain: 'Matériel & Dépannage (Core 1)',
+        difficulty: 'Fondamental',
+        scenario: 'Après l’ajout d’une barrette mémoire RAM sur un poste de travail, l’écran reste totalement noir au démarrage et la carte mère émet une série de bips courts répétés.',
+        prompt: 'Quelle phase de démarrage échoue et quelle est la première action de diagnostic à effectuer ?',
+        options: [
+          'Échec du chargeur Windows (BCD) — réinstaller l’OS immédiatement',
+          'Échec du POST (Power-On Self-Test) — éteindre, décharger l’électricité statique, vérifier l’insertion et la compatibilité de la barrette RAM',
+          'Échec du serveur DHCP — remplacer le câble Ethernet',
+          'Échec du chiffrement BitLocker — réinitialiser la puce TPM'
+        ],
+        correctIndex: 1,
+        explanation:
+          'Les codes sonores avant l’affichage BIOS/UEFI signalent une erreur matérielle détectée par le POST. Il faut vérifier le verrouillage correct des modules RAM, tester barrette par barrette et confirmer la compatibilité DDR/fréquence.'
+      },
+      {
+        id: 'aplus-4',
+        domain: 'Réseau & Virtualisation (Core 1)',
+        difficulty: 'Intermédiaire',
+        prompt: 'Quelle différence fondamentale distingue un hyperviseur de Type 1 (Bare-Metal) d’un hyperviseur de Type 2 (Hosted) ?',
+        options: [
+          'Le Type 1 s’exécute directement sur le matériel physique (ex. ESXi, Hyper-V, Proxmox), alors que le Type 2 s’installe au-dessus d’un OS hôte (ex. VirtualBox, VMware Workstation)',
+          'Le Type 1 ne supporte que Linux alors que le Type 2 ne supporte que Windows',
+          'Le Type 2 est plus performant en datacenter que le Type 1',
+          'Le Type 1 ne permet pas la virtualisation réseau (vSwitch)'
+        ],
+        correctIndex: 0,
+        explanation:
+          'Un hyperviseur Type 1 (Bare-Metal) accède directement au CPU, à la RAM et aux disques pour offrir performances et isolation en production. Un Type 2 dépend d’un OS hôte et sert surtout aux labs locaux.'
+      },
+      {
+        id: 'aplus-5',
+        domain: 'Systèmes OS Windows/Linux (Core 2)',
+        difficulty: 'Intermédiaire',
+        scenario: 'Un poste Windows 11 subit des plantages aléatoires d’applications système après une coupure de courant brutale. Vous suspectez des fichiers système Windows corrompus.',
+        prompt: 'Quelle commande exécutée dans un terminal Administrateur vérifie et répare l’intégrité des fichiers système protégés Windows ?',
+        options: [
+          'ipconfig /flushdns',
+          'sfc /scannow (complété si besoin par DISM /Online /Cleanup-Image /RestoreHealth)',
+          'netstat -ano',
+          'gpupdate /force'
+        ],
+        correctIndex: 1,
+        explanation:
+          'System File Checker (sfc /scannow) analyse l’intégrité des fichiers système protégés de Windows et restaure les copies corrompues depuis le cache local ; DISM répare l’image source si le magasin de composants est lui-même endommagé.'
+      },
+      {
+        id: 'aplus-6',
+        domain: 'Systèmes OS Windows/Linux (Core 2)',
+        difficulty: 'Intermédiaire',
+        scenario: 'Sur un serveur Linux, un administrateur exécute « chmod 750 deploy.sh » sur un script appartenant à root:ops.',
+        prompt: 'Quelles permissions exactes sont attribuées à ce fichier ?',
+        options: [
+          'Lecture/écriture/exécution pour tout le monde',
+          'Lecture/écriture/exécution (rwx) pour le propriétaire root, lecture/exécution (r-x) pour le groupe ops, aucun droit (---) pour les autres',
+          'Lecture seule pour le propriétaire et écriture pour les autres',
+          'Exécution uniquement pour root et écriture pour le groupe ops'
+        ],
+        correctIndex: 1,
+        explanation:
+          'En notation octale Linux : 7 = 4(r)+2(w)+1(x) pour le propriétaire, 5 = 4(r)+1(x) pour le groupe, et 0 = aucun droit pour les autres utilisateurs (others).'
+      },
+      {
+        id: 'aplus-7',
+        domain: 'Sécurité & Procédures Opérationnelles (Core 2)',
+        difficulty: 'Avancé',
+        scenario: 'Vous confirmez qu’un poste Windows d’un salarié est infecté par un cheval de Troie actif qui tente de contacter un serveur externe.',
+        prompt: 'Selon la méthodologie officielle CompTIA A+ de suppression de malware en 7 étapes, quelles sont les deux actions prioritaires juste après l’identification des symptômes ?',
+        options: [
+          'Formater immédiatement le disque sans sauvegarder ni documenter, puis redémarrer',
+          'Mettre en quarantaine le système infecté (isolation réseau), puis désactiver la Restauration Système (System Restore) avant de remédier avec des outils à jour',
+          'Installer un deuxième antivirus en parallèle tout en laissant le poste connecté au domaine',
+          'Changer uniquement le fond d’écran et vider le cache du navigateur'
+        ],
+        correctIndex: 1,
+        explanation:
+          'Les étapes CompTIA sont strictes : 1) Enquêter et vérifier les symptômes, 2) Mettre en quarantaine le poste infecté, 3) Désactiver System Restore (pour éviter la réinfection depuis un point de restauration), 4) Remédier (mise à jour/scan/mode sans échec), 5) Planifier scans et mises à jour, 6) Réactiver System Restore et créer un point sain, 7) Sensibiliser l’utilisateur.'
+      },
+      {
+        id: 'aplus-8',
+        domain: 'Sécurité & Procédures Opérationnelles (Core 2)',
+        difficulty: 'Fondamental',
+        scenario: 'Un ordinateur portable d’entreprise équipé de BitLocker et d’une puce TPM 2.0 est volé dans un train. Le voleur retire le SSD NVMe pour le lire sur une autre machine.',
+        prompt: 'Pourquoi le voleur ne peut-il pas lire les données du SSD sur son propre ordinateur ?',
+        options: [
+          'Parce que le SSD NVMe ne fonctionne que sur un seul fabricant de carte mère',
+          'Parce que le volume est chiffré intégralement (Full Disk Encryption) et que la clé de déchiffrement est scellée par la puce TPM matérielle du portable d’origine',
+          'Parce que le mot de passe du BIOS bloque physiquement la rotation du disque',
+          'Parce que Windows supprime automatiquement les fichiers hors connexion'
+        ],
+        correctIndex: 1,
+        explanation:
+          'BitLocker associé à une puce TPM (Trusted Platform Module) chiffre tout le volume et lie le déverrouillage matériel à l’intégrité du poste d’origine : sans la clé de récupération, le SSD monté ailleurs reste illisible.'
+      }
+    ]
+  },
+  {
     id: 'aws-sa',
     code: 'SAA-C03 / SAP-C02',
     title: 'AWS Certified Solutions Architect (Associate & Professional)',
@@ -793,6 +939,152 @@ export const CERTIFICATION_TRACKS: CertificationTrack[] = [
         correctIndex: 1,
         explanation:
           'GKE Enterprise (Anthos) apporte une gouvernance, une sécurité et un déploiement unifiés sur environnements hybrides et multicloud.'
+      }
+    ]
+  },
+  {
+    id: 'oscp',
+    code: 'PEN-200 / OSCP',
+    title: 'OSCP — OffSec Certified Professional',
+    provider: 'OffSec',
+    level: 'Avancé, 100 % pratique · Pentest, Red Team',
+    passingScorePercent: 70,
+    examDurationMinutes: 1425,
+    description:
+      'La référence mondiale du test d’intrusion offensif 100 % pratique (23h45 de labo + rapport) : énumération, exploitation web, élévation de privilèges Linux/Windows, Active Directory et pivoting réseau.',
+    domains: [
+      'Énumération & Exploitation Web',
+      'Privesc Linux & Windows',
+      'Active Directory & Mouvement Latéral',
+      'Pivoting, Tunneling & Méthodologie OSCP'
+    ],
+    questions: [
+      {
+        id: 'oscp-1',
+        domain: 'Active Directory & Mouvement Latéral',
+        difficulty: 'Avancé',
+        scenario: 'Vous obtenez un premier accès sur un poste membre d’un domaine Active Directory avec un compte standard. Vous exécutez impacket-GetUserSPNs et récupérez un ticket TGS chiffré en RC4 ($krb5tgs$23$) pour le compte de service svc_sql.',
+        prompt: 'Quelle technique offensive venez-vous d’exécuter et quelle est l’étape suivante pour obtenir le mot de passe en clair ?',
+        options: [
+          'AS-REP Roasting — rejouer le ticket directement via RDP',
+          'Kerberoasting — craquer le hash TGS hors-ligne (Hashcat mode 13100) avec une wordlist ciblée, sans générer de bruit de brute-force sur le contrôleur de domaine',
+          'DCSync — extraire directement la base NTDS.dit avec un compte standard',
+          'LLMNR Poisoning — capturer des requêtes DNS sortantes'
+        ],
+        correctIndex: 1,
+        explanation:
+          'Le Kerberoasting exploite tout compte utilisateur possédant un SPN (Service Principal Name) : n’importe quel utilisateur authentifié peut demander un ticket TGS chiffré avec le hash NTLM du compte de service, puis le casser hors-ligne (Hashcat -m 13100).'
+      },
+      {
+        id: 'oscp-2',
+        domain: 'Privesc Linux & Windows',
+        difficulty: 'Avancé',
+        scenario: 'Après l’exploitation d’un serveur web IIS Windows, vous obtenez un shell sous le compte « iis apppool\\defaultapppool ». La commande « whoami /priv » révèle le privilège « SeImpersonatePrivilege » à l’état Enabled.',
+        prompt: 'Quel vecteur d’élévation de privilèges vers NT AUTHORITY\\SYSTEM est le plus direct dans un contexte OSCP ?',
+        options: [
+          'Abuser de SeImpersonatePrivilege avec un outil de type GodPotato / PrintSpoofer / JuicyPotato pour usurper un token SYSTEM et lancer un shell privilégié',
+          'Modifier le fichier /etc/sudoers',
+          'Lancer un scan Nmap sur le port 443',
+          'Vider le cache ARP avec arp -d'
+        ],
+        correctIndex: 0,
+        explanation:
+          'SeImpersonatePrivilege (souvent présent sur les comptes de service IIS ou SQL Server) permet d’intercepter une connexion privilégiée locale (named pipe / RPC) et d’usurper le token NT AUTHORITY\\SYSTEM via PrintSpoofer ou GodPotato.'
+      },
+      {
+        id: 'oscp-3',
+        domain: 'Privesc Linux & Windows',
+        difficulty: 'Intermédiaire',
+        scenario: 'Sur une machine Linux compromise en tant que www-data, la commande « sudo -l » affiche : (root) NOPASSWD: /usr/bin/find.',
+        prompt: 'Comment escalader immédiatement vers root sans mot de passe en utilisant GTFOBins ?',
+        options: [
+          'find / -name root.txt',
+          'sudo /usr/bin/find . -exec /bin/sh \\; -quit',
+          'chmod 777 /usr/bin/find',
+          'ssh root@127.0.0.1'
+        ],
+        correctIndex: 1,
+        explanation:
+          'La commande find exécutée via sudo avec l’option -exec permet de lancer n’importe quel binaire sous l’identité root, ici /bin/sh, offrant un shell root instantané.'
+      },
+      {
+        id: 'oscp-4',
+        domain: 'Pivoting, Tunneling & Méthodologie OSCP',
+        difficulty: 'Avancé',
+        scenario: 'Vous avez compromis un serveur Linux exposé (10.10.110.20) qui possède une seconde interface réseau interne (172.16.40.5) donnant accès au contrôleur de domaine 172.16.40.10, inaccessible depuis votre machine Kali.',
+        prompt: 'Quelle approche permet de router vos outils (Nmap, CrackMapExec/NetExec, Evil-WinRM) depuis Kali vers le sous-réseau 172.16.40.0/24 ?',
+        options: [
+          'Changer simplement l’adresse IP locale de Kali en 172.16.40.99',
+          'Établir un tunnel de pivoting (Ligolo-ng avec interface TUN dédiée, ou Chisel / SSH -D en proxy SOCKS5 combiné à proxychains)',
+          'Envoyer un paquet ping broadcast sur Internet',
+          'Modifier /etc/hosts sur Kali avec l’IP interne sans tunnel'
+        ],
+        correctIndex: 1,
+        explanation:
+          'Pour atteindre un réseau interne derrière un pivot dual-homed, on monte un tunnel de couche 3 (Ligolo-ng, très prisé à l’OSCP pour sa vitesse et son routage transparent) ou un proxy SOCKS5 (Chisel / SSH -D + proxychains).'
+      },
+      {
+        id: 'oscp-5',
+        domain: 'Énumération & Exploitation Web',
+        difficulty: 'Intermédiaire',
+        scenario: 'Une application PHP charge des pages via « /index.php?page=about.php ». En testant « ?page=../../../../etc/passwd », le contenu du fichier s’affiche dans la réponse HTTP.',
+        prompt: 'De quelle vulnérabilité s’agit-il et comment un pentester la fait-il évoluer vers une exécution de code (RCE) ?',
+        options: [
+          'XSS stocké — voler les cookies via alert(1)',
+          'Local File Inclusion (LFI) — exploiter un log poisoning (Apache/SSH), un filtre PHP (php://filter) ou un upload de fichier pour inclure et exécuter un payload PHP',
+          'Open Redirect — rediriger vers une page de login',
+          'Clickjacking — intégrer la page dans une iframe'
+        ],
+        correctIndex: 1,
+        explanation:
+          'Une LFI permet de lire des fichiers locaux et devient une RCE si l’attaquant parvient à écrire du code PHP dans un fichier lisible par le serveur (ex. User-Agent empoisonné dans access.log, session PHP ou fichier uploadé).'
+      },
+      {
+        id: 'oscp-6',
+        domain: 'Active Directory & Mouvement Latéral',
+        difficulty: 'Avancé',
+        scenario: 'Dans BloodHound, votre compte compromis « j.martin » possède le droit ACL « GenericAll » sur le compte « svc_backup », qui est lui-même membre du groupe privilégié Backup Operators.',
+        prompt: 'Quelle attaque ciblée permet de prendre le contrôle de svc_backup sans connaître son mot de passe actuel ?',
+        options: [
+          'Réinitialiser le mot de passe de svc_backup (net user / net rpc password) ou configurer un Kerberoasting ciblé (Targeted Kerberoasting / Shadow Credentials) grâce au contrôle total GenericAll',
+          'Exécuter ipconfig /release sur le poste de j.martin',
+          'Désactiver le pare-feu local Windows uniquement',
+          'Capturer le trafic HTTPS avec Wireshark sur un autre VLAN'
+        ],
+        correctIndex: 0,
+        explanation:
+          'La permission ACL GenericAll accorde un contrôle complet sur l’objet cible : un opérateur Red Team peut réinitialiser son mot de passe, injecter un SPN (Targeted Kerberoasting) ou ajouter une clé msDS-KeyCredentialLink (Shadow Credentials) pour récupérer son TGT.'
+      },
+      {
+        id: 'oscp-7',
+        domain: 'Énumération & Exploitation Web',
+        difficulty: 'Fondamental',
+        scenario: 'Vous obtenez un reverse shell brut via Netcat sur une cible Linux, mais l’autocomplétion Tab, les flèches et Ctrl+C cassent votre session.',
+        prompt: 'Quelle séquence standard permet de stabiliser ce reverse shell en un TTY pleinement interactif ?',
+        options: [
+          'Lancer python3 -c "import pty; pty.spawn(\'/bin/bash\')", passer en arrière-plan (Ctrl+Z), exécuter « stty raw -echo; fg » sur Kali puis définir TERM=xterm',
+          'Redémarrer le serveur cible avec reboot',
+          'Ouvrir un deuxième navigateur Firefox sur Kali',
+          'Lancer echo $PATH dans le shell brut'
+        ],
+        correctIndex: 0,
+        explanation:
+          'La génération d’un pseudo-terminal via Python pty combinée à « stty raw -echo; fg » restitue l’interactivité complète (Ctrl+C sur la cible, éditeurs texte, sudo interactif, autocomplétion).'
+      },
+      {
+        id: 'oscp-8',
+        domain: 'Pivoting, Tunneling & Méthodologie OSCP',
+        difficulty: 'Intermédiaire',
+        prompt: 'Quelles règles officielles strictes encadrent l’examen pratique OSCP (PEN-200) d’OffSec ?',
+        options: [
+          'L’usage de Metasploit est illimité sur toutes les machines et aucun rapport écrit n’est exigé',
+          'Obtenir au moins 70 points sur 100 en 23h45 (set Active Directory + machines standalone), soumettre les flags local.txt/proof.txt avec captures dans un rapport professionnel, et respecter l’interdiction des scanners d’exploitation automatisés (ex. sqlmap, Nessus) ainsi que la limite Metasploit',
+          'L’examen est un QCM théorique de 90 minutes sans machine virtuelle',
+          'Il suffit de compromettre une seule machine sur les 6 pour réussir'
+        ],
+        correctIndex: 1,
+        explanation:
+          'L’OSCP exige 70/100 points en 23h45 suivis de 24h pour livrer un rapport de pentest reproductible avec preuves (proof.txt + ipconfig/whoami). Les outils d’exploitation automatique (sqlmap, scanners commerciaux) sont strictement interdits et Metasploit est limité à une seule machine cible.'
       }
     ]
   }

@@ -516,8 +516,8 @@ export const CertificationsView: React.FC<CertificationsViewProps> = ({
             </h1>
             <p className="text-sm text-slate-300 leading-relaxed max-w-2xl">
               Entraînez-vous avec correction immédiate ou lancez un examen blanc chronométré sur
-              SC-900, CompTIA Security+, AWS Solutions Architect (Associate/Pro), Azure Fundamentals
-              AZ-900, Azure Solutions Architect AZ-305, AWS Cloud Practitioner et Google Cloud Digital Leader.
+              CompTIA A+, SC-900, CompTIA Security+, OSCP (OffSec), AWS Solutions Architect (Associate/Pro),
+              Azure Fundamentals AZ-900, Azure Solutions Architect AZ-305, AWS Cloud Practitioner et Google Cloud Digital Leader.
             </p>
           </div>
           <div className="lg:col-span-5 relative min-h-[210px] bg-[#0B0F17]">
@@ -542,7 +542,7 @@ export const CertificationsView: React.FC<CertificationsViewProps> = ({
       {/* Provider Segmented Filter Bar */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-1 p-1 bg-[#111827] border border-slate-800 rounded-lg">
-          {(['Tous', 'Microsoft', 'AWS', 'CompTIA', 'Google Cloud'] as const).map((prov) => (
+          {(['Tous', 'Microsoft', 'AWS', 'CompTIA', 'Google Cloud', 'OffSec'] as const).map((prov) => (
             <button
               key={prov}
               type="button"
@@ -598,7 +598,10 @@ export const CertificationsView: React.FC<CertificationsViewProps> = ({
               <div className="space-y-4 pt-4 border-t border-slate-800/80">
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-slate-400 tabular-nums">
-                    {track.questions.length} questions scénarisées · Durée officielle {track.examDurationMinutes} min
+                    {track.questions.length} questions scénarisées · Durée officielle{' '}
+                    {track.examDurationMinutes >= 600
+                      ? `${Math.floor(track.examDurationMinutes / 60)}h${String(track.examDurationMinutes % 60).padStart(2, '0')}`
+                      : `${track.examDurationMinutes} min`}
                   </span>
                   {best !== null && (
                     <span
