@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { Cloud, ShieldCheck, CheckCircle2, AlertTriangle, HelpCircle, Lock } from 'lucide-react';
 import { CloudAuditLabConfig, CloudTrailEvent } from '../../types/soc';
+import { LabSolutionPanel, LabSolutionStep } from './LabSolutionPanel';
 
 interface CloudAuditLabProps {
   config: CloudAuditLabConfig;
@@ -17,11 +18,36 @@ export const CloudAuditLab: React.FC<CloudAuditLabProps> = ({ config, alreadyPas
   );
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [showHints, setShowHints] = useState<Record<string, boolean>>({});
+  const [failedAttempts, setFailedAttempts] = useState(0);
   const [feedback, setFeedback] = useState<{ kind: 'error' | 'success'; message: string } | null>(
     alreadyPassed
       ? { kind: 'success', message: 'Audit CloudTrail et remédiation AWS IAM/S3 déjà validés.' }
       : null
   );
+
+  const solutionSteps = useMemo<LabSolutionStep[]>(() => {
+    const requiredCtrls = config.remediationControls.filter((c) => c.required);
+    const keepCtrls = config.remediationControls.filter((c) => !c.required);
+    const steps: LabSolutionStep[] = [];
+    if (requiredCtrls.length > 0) {
+      steps.push({
+        label: 'Contrôles AWS IAM & S3 à appliquer dans la console de remédiation',
+        value: requiredCtrls.map((c) => `• ${c.resource} → ${c.actionLabel}`).join('\n'),
+        note:
+          keepCtrls.length > 0
+            ? `Ne pas toucher aux ressources légitimes : ${keepCtrls.map((c) => c.resource).join(', ')}.`
+            : undefined
+      });
+    }
+    config.questions.forEach((q) => {
+      steps.push({
+        label: q.label,
+        value: q.acceptedAnswers[0] || '',
+        note: q.hint
+      });
+    });
+    return steps;
+  }, [config]);
 
   const toggleControl = (id: string) => {
     setToggledControls((prev) =>
@@ -39,6 +65,7 @@ export const CloudAuditLab: React.FC<CloudAuditLabProps> = ({ config, alreadyPas
     const chosen = [...toggledControls].sort();
 
     if (expected.length !== chosen.length || expected.some((id, i) => id !== chosen[i])) {
+      setFailedAttempts((n) => n + 1);
       setFeedback({
         kind: 'error',
         message:
@@ -53,6 +80,7 @@ export const CloudAuditLab: React.FC<CloudAuditLabProps> = ({ config, alreadyPas
     });
 
     if (wrongQuestions.length > 0) {
+      setFailedAttempts((n) => n + 1);
       setFeedback({
         kind: 'error',
         message: `Champ inexact : "${wrongQuestions[0].label}". Vérifiez le JSON brut des événements CloudTrail.`
@@ -230,6 +258,8 @@ export const CloudAuditLab: React.FC<CloudAuditLabProps> = ({ config, alreadyPas
             <span>{feedback.message}</span>
           </div>
         )}
+
+        <LabSolutionPanel failedAttempts={failedAttempts} steps={solutionSteps} />
 
         <button
           type="submit"

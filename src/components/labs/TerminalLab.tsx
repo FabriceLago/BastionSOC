@@ -1,6 +1,7 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { Terminal, CheckCircle2, AlertTriangle, HelpCircle, Play, ShieldCheck } from 'lucide-react';
 import { TerminalLabConfig } from '../../types/soc';
+import { LabSolutionPanel, LabSolutionStep } from './LabSolutionPanel';
 
 interface TerminalLabProps {
   config: TerminalLabConfig;
@@ -30,11 +31,32 @@ export const TerminalLab: React.FC<TerminalLabProps> = ({ config, alreadyPassed,
   );
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [showHints, setShowHints] = useState<Record<string, boolean>>({});
+  const [failedAttempts, setFailedAttempts] = useState(0);
   const [feedback, setFeedback] = useState<{ kind: 'error' | 'success'; message: string } | null>(
     alreadyPassed
       ? { kind: 'success', message: 'Laboratoire déjà validé. Vous pouvez rejouer la simulation à tout moment.' }
       : null
   );
+
+  const solutionSteps = useMemo<LabSolutionStep[]>(() => {
+    const steps: LabSolutionStep[] = [];
+    if (config.requiredActionId) {
+      const actionPattern = config.dynamicPatterns?.find((p) => p.actionId === config.requiredActionId);
+      steps.push({
+        label: config.requiredActionLabel || 'Commande serveur obligatoire à exécuter dans le terminal',
+        value: actionPattern?.match || config.requiredActionLabel || 'Action terminal requise',
+        note: actionPattern?.output
+      });
+    }
+    config.questions.forEach((q) => {
+      steps.push({
+        label: q.label,
+        value: q.acceptedAnswers[0] || '',
+        note: q.hint
+      });
+    });
+    return steps;
+  }, [config]);
 
   const MAX_CMD_LENGTH = 200;
   const MAX_HISTORY = 50;
@@ -151,6 +173,7 @@ export const TerminalLab: React.FC<TerminalLabProps> = ({ config, alreadyPassed,
     e.preventDefault();
 
     if (config.requiredActionId && !completedActions.includes(config.requiredActionId)) {
+      setFailedAttempts((n) => n + 1);
       setFeedback({
         kind: 'error',
         message: `Refus du Maître de Stage : vous n'avez pas encore exécuté l'action de confinement dans le terminal (${config.requiredActionLabel}). Un rapport sans action sur le serveur ne suffit pas.`
@@ -164,6 +187,7 @@ export const TerminalLab: React.FC<TerminalLabProps> = ({ config, alreadyPassed,
     });
 
     if (wrongQuestions.length > 0) {
+      setFailedAttempts((n) => n + 1);
       setFeedback({
         kind: 'error',
         message: `Rapport incomplet ou inexact (${wrongQuestions.length} champ(s) erroné(s) : "${wrongQuestions[0].label}"). Retournez dans le terminal, vérifiez vos preuves et corrigez.`
@@ -353,6 +377,8 @@ export const TerminalLab: React.FC<TerminalLabProps> = ({ config, alreadyPassed,
             <span>{feedback.message}</span>
           </div>
         )}
+
+        <LabSolutionPanel failedAttempts={failedAttempts} steps={solutionSteps} />
 
         <button
           type="submit"

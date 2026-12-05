@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { Search, Database, CheckCircle2, AlertTriangle, HelpCircle } from 'lucide-react';
 import { SiemLabConfig, SiemLogEntry } from '../../types/soc';
+import { LabSolutionPanel, LabSolutionStep } from './LabSolutionPanel';
 
 interface SiemLabProps {
   config: SiemLabConfig;
@@ -24,11 +25,42 @@ export const SiemLab: React.FC<SiemLabProps> = ({ config, alreadyPassed, onPass 
   );
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [showHints, setShowHints] = useState<Record<string, boolean>>({});
+  const [failedAttempts, setFailedAttempts] = useState(0);
   const [feedback, setFeedback] = useState<{ kind: 'error' | 'success'; message: string } | null>(
     alreadyPassed
       ? { kind: 'success', message: 'Investigation SIEM validée avec succès.' }
       : null
   );
+
+  const solutionSteps = useMemo<LabSolutionStep[]>(() => {
+    const steps: LabSolutionStep[] = [];
+    if (config.verdictOptions) {
+      const correct = config.verdictOptions.find((v) => v.isCorrect);
+      if (correct) {
+        steps.push({
+          label: 'Qualification de l’alerte SIEM',
+          value: correct.label
+        });
+      }
+    }
+    if (config.mitreOptions) {
+      const expected = config.mitreOptions.filter((m) => m.isCorrect);
+      if (expected.length > 0) {
+        steps.push({
+          label: 'Techniques MITRE ATT&CK à sélectionner',
+          value: expected.map((m) => `• ${m.name} (${m.tactic})`).join('\n')
+        });
+      }
+    }
+    config.questions.forEach((q) => {
+      steps.push({
+        label: q.label,
+        value: q.acceptedAnswers[0] || '',
+        note: q.hint
+      });
+    });
+    return steps;
+  }, [config]);
 
   const filteredLogs = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -58,6 +90,7 @@ export const SiemLab: React.FC<SiemLabProps> = ({ config, alreadyPassed, onPass 
     if (config.verdictOptions) {
       const correctVerdict = config.verdictOptions.find((v) => v.isCorrect);
       if (selectedVerdict !== correctVerdict?.id) {
+        setFailedAttempts((n) => n + 1);
         setFeedback({
           kind: 'error',
           message:
@@ -74,6 +107,7 @@ export const SiemLab: React.FC<SiemLabProps> = ({ config, alreadyPassed, onPass 
         .sort();
       const chosen = [...selectedMitre].sort();
       if (expected.length !== chosen.length || expected.some((id, i) => id !== chosen[i])) {
+        setFailedAttempts((n) => n + 1);
         setFeedback({
           kind: 'error',
           message:
@@ -89,6 +123,7 @@ export const SiemLab: React.FC<SiemLabProps> = ({ config, alreadyPassed, onPass 
     });
 
     if (wrongQuestions.length > 0) {
+      setFailedAttempts((n) => n + 1);
       setFeedback({
         kind: 'error',
         message: `Preuve inexacte pour "${wrongQuestions[0].label}". Filtrez les événements dans le SIEM et vérifiez le JSON brut.`
@@ -325,6 +360,8 @@ export const SiemLab: React.FC<SiemLabProps> = ({ config, alreadyPassed, onPass 
             <span>{feedback.message}</span>
           </div>
         )}
+
+        <LabSolutionPanel failedAttempts={failedAttempts} steps={solutionSteps} />
 
         <button
           type="submit"

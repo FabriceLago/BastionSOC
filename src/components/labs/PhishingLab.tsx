@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { Mail, FileCode2, Paperclip, ShieldAlert, CheckCircle2, AlertTriangle, HelpCircle, Eye } from 'lucide-react';
 import { PhishingLabConfig } from '../../types/soc';
+import { LabSolutionPanel, LabSolutionStep } from './LabSolutionPanel';
 
 interface PhishingLabProps {
   config: PhishingLabConfig;
@@ -19,11 +20,29 @@ export const PhishingLab: React.FC<PhishingLabProps> = ({ config, alreadyPassed,
       : []
   );
   const [showHints, setShowHints] = useState<Record<string, boolean>>({});
+  const [failedAttempts, setFailedAttempts] = useState(0);
   const [feedback, setFeedback] = useState<{ kind: 'error' | 'success'; message: string } | null>(
     alreadyPassed
       ? { kind: 'success', message: 'Analyse Phishing et confinement déjà validés.' }
       : null
   );
+
+  const solutionSteps = useMemo<LabSolutionStep[]>(() => {
+    const steps: LabSolutionStep[] = config.questions.map((q) => ({
+      label: q.label,
+      value: q.acceptedAnswers[0] || '',
+      note: q.hint
+    }));
+    const expectedActions = config.requiredActions.filter((a) => a.shouldSelect);
+    if (expectedActions.length > 0) {
+      steps.push({
+        label: 'Actions de confinement SOC L1 à cocher uniquement',
+        value: expectedActions.map((a) => `• ${a.label}`).join('\n'),
+        note: 'Ne jamais répondre à l’expéditeur malveillant et ne jamais classer un spoofing/macro en faux positif.'
+      });
+    }
+    return steps;
+  }, [config]);
 
   const toggleAction = (id: string) => {
     setSelectedActions((prev) =>
@@ -40,6 +59,7 @@ export const PhishingLab: React.FC<PhishingLabProps> = ({ config, alreadyPassed,
     });
 
     if (wrongQuestions.length > 0) {
+      setFailedAttempts((n) => n + 1);
       setFeedback({
         kind: 'error',
         message: `IOC inexact sur "${wrongQuestions[0].label}". Vérifiez les en-têtes bruts, le lien inspecté et la sandbox.`
@@ -57,6 +77,7 @@ export const PhishingLab: React.FC<PhishingLabProps> = ({ config, alreadyPassed,
       expectedIds.length !== chosenIds.length ||
       expectedIds.some((id, idx) => id !== chosenIds[idx])
     ) {
+      setFailedAttempts((n) => n + 1);
       setFeedback({
         kind: 'error',
         message:
@@ -322,6 +343,8 @@ export const PhishingLab: React.FC<PhishingLabProps> = ({ config, alreadyPassed,
             <span>{feedback.message}</span>
           </div>
         )}
+
+        <LabSolutionPanel failedAttempts={failedAttempts} steps={solutionSteps} />
 
         <button
           type="submit"

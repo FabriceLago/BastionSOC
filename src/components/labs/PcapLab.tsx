@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { Activity, Layers, CheckCircle2, AlertTriangle, HelpCircle, Search, X } from 'lucide-react';
 import { PcapLabConfig, PcapPacket } from '../../types/soc';
+import { LabSolutionPanel, LabSolutionStep } from './LabSolutionPanel';
 
 interface PcapLabProps {
   config: PcapLabConfig;
@@ -15,10 +16,21 @@ export const PcapLab: React.FC<PcapLabProps> = ({ config, alreadyPassed, onPass 
   const [openStreamId, setOpenStreamId] = useState<string | null>(null);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [showHints, setShowHints] = useState<Record<string, boolean>>({});
+  const [failedAttempts, setFailedAttempts] = useState(0);
   const [feedback, setFeedback] = useState<{ kind: 'error' | 'success'; message: string } | null>(
     alreadyPassed
       ? { kind: 'success', message: 'Analyse PCAP Wireshark déjà validée.' }
       : null
+  );
+
+  const solutionSteps = useMemo<LabSolutionStep[]>(
+    () =>
+      config.questions.map((q) => ({
+        label: q.label,
+        value: q.acceptedAnswers[0] || '',
+        note: q.hint
+      })),
+    [config]
   );
 
   const filteredPackets = useMemo(() => {
@@ -44,6 +56,7 @@ export const PcapLab: React.FC<PcapLabProps> = ({ config, alreadyPassed, onPass 
     });
 
     if (wrong.length > 0) {
+      setFailedAttempts((n) => n + 1);
       setFeedback({
         kind: 'error',
         message: `Preuve PCAP inexacte pour "${wrong[0].label}". Filtrez les paquets DNS/HTTP et utilisez "Suivre le flux TCP".`
@@ -255,6 +268,8 @@ export const PcapLab: React.FC<PcapLabProps> = ({ config, alreadyPassed, onPass 
             <span>{feedback.message}</span>
           </div>
         )}
+
+        <LabSolutionPanel failedAttempts={failedAttempts} steps={solutionSteps} />
 
         <button
           type="submit"

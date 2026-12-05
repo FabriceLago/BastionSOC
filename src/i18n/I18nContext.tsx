@@ -123,7 +123,14 @@ const TRANSLATIONS = {
       reviewCourse: 'Revoir le cours',
       nextModuleUnlocked: 'Module suivant débloqué',
       validationTitle: 'Validation du Maître de Stage — Labo réussi',
-      accessModule: (n: number) => `Accéder au module ${n}`
+      accessModule: (n: number) => `Accéder au module ${n}`,
+      solutionAttemptCounter: (n: number, max: number) =>
+        `Tentative incorrecte ${n}/${max} — Le corrigé officiel se débloquera après ${max} tentatives incorrectes.`,
+      solutionUnlockedTitle: 'Corrigé officiel du labo débloqué',
+      solutionUnlockedSubtitle:
+        '3 tentatives incorrectes atteintes — consultez la démarche complète du Maître de Stage pour comprendre et valider l’exercice.',
+      showSolutionBtn: 'Afficher le corrigé',
+      hideSolutionBtn: 'Masquer le corrigé'
     },
     terrain: {
       eyebrow: 'Entraînement opérationnel continu · Réflexes SOC L1, L2, Red/Blue & Audit',
@@ -485,7 +492,14 @@ const TRANSLATIONS = {
       reviewCourse: 'Review lesson',
       nextModuleUnlocked: 'Next module unlocked',
       validationTitle: 'Mentor Sign-Off — Lab Passed',
-      accessModule: (n: number) => `Go to Module ${n}`
+      accessModule: (n: number) => `Go to Module ${n}`,
+      solutionAttemptCounter: (n: number, max: number) =>
+        `Incorrect attempt ${n}/${max} — The official lab walkthrough unlocks after ${max} incorrect attempts.`,
+      solutionUnlockedTitle: 'Official Lab Walkthrough Unlocked',
+      solutionUnlockedSubtitle:
+        '3 incorrect attempts reached — review the Senior Mentor step-by-step solution to understand and pass the lab.',
+      showSolutionBtn: 'Show walkthrough',
+      hideSolutionBtn: 'Hide walkthrough'
     },
     terrain: {
       eyebrow: 'Continuous Operational Training · SOC L1, L2, Red/Blue & Audit Drills',
@@ -846,7 +860,14 @@ const TRANSLATIONS = {
       reviewCourse: 'Repasar curso',
       nextModuleUnlocked: 'Siguiente módulo desbloqueado',
       validationTitle: 'Validación del Mentor — Lab aprobado',
-      accessModule: (n: number) => `Ir al Módulo ${n}`
+      accessModule: (n: number) => `Ir al Módulo ${n}`,
+      solutionAttemptCounter: (n: number, max: number) =>
+        `Intento incorrecto ${n}/${max} — La solución oficial se desbloqueará tras ${max} intentos incorrectos.`,
+      solutionUnlockedTitle: 'Solución oficial del laboratorio desbloqueada',
+      solutionUnlockedSubtitle:
+        'Se alcanzaron 3 intentos incorrectos — consulta la guía paso a paso del Mentor Sénior para comprender y aprobar el ejercicio.',
+      showSolutionBtn: 'Ver solución',
+      hideSolutionBtn: 'Ocultar solución'
     },
     terrain: {
       eyebrow: 'Entrenamiento operativo continuo · Reflejos SOC L1, L2, Red/Blue y Auditoría',

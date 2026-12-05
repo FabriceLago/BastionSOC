@@ -34,27 +34,28 @@ export const LabWorkspace: React.FC<LabWorkspaceProps> = ({
   const renderSimulator = () => {
     switch (module.lab.type) {
       case 'terminal':
-        return <TerminalLab config={module.lab} alreadyPassed={alreadyPassed} onPass={onPassLab} />;
+        return <TerminalLab key={module.id} config={module.lab} alreadyPassed={alreadyPassed} onPass={onPassLab} />;
       case 'phishing':
-        return <PhishingLab config={module.lab} alreadyPassed={alreadyPassed} onPass={onPassLab} />;
+        return <PhishingLab key={module.id} config={module.lab} alreadyPassed={alreadyPassed} onPass={onPassLab} />;
       case 'siem':
-        return <SiemLab config={module.lab} alreadyPassed={alreadyPassed} onPass={onPassLab} />;
+        return <SiemLab key={module.id} config={module.lab} alreadyPassed={alreadyPassed} onPass={onPassLab} />;
       case 'edr':
-        return <EdrLab config={module.lab} alreadyPassed={alreadyPassed} onPass={onPassLab} />;
+        return <EdrLab key={module.id} config={module.lab} alreadyPassed={alreadyPassed} onPass={onPassLab} />;
       case 'incident_response':
         return (
           <IncidentResponseLab
+            key={module.id}
             config={module.lab}
             alreadyPassed={alreadyPassed}
             onPass={onPassLab}
           />
         );
       case 'cloud_audit':
-        return <CloudAuditLab config={module.lab} alreadyPassed={alreadyPassed} onPass={onPassLab} />;
+        return <CloudAuditLab key={module.id} config={module.lab} alreadyPassed={alreadyPassed} onPass={onPassLab} />;
       case 'pcap':
-        return <PcapLab config={module.lab} alreadyPassed={alreadyPassed} onPass={onPassLab} />;
+        return <PcapLab key={module.id} config={module.lab} alreadyPassed={alreadyPassed} onPass={onPassLab} />;
       case 'threat_intel':
-        return <ThreatIntelLab config={module.lab} alreadyPassed={alreadyPassed} onPass={onPassLab} />;
+        return <ThreatIntelLab key={module.id} config={module.lab} alreadyPassed={alreadyPassed} onPass={onPassLab} />;
     }
   };
 

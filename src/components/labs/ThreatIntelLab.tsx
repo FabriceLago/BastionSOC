@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { Search, Globe, CheckCircle2, AlertTriangle, HelpCircle, ArrowUpRight, ShieldAlert } from 'lucide-react';
 import { ThreatIntelLabConfig } from '../../types/soc';
+import { LabSolutionPanel, LabSolutionStep } from './LabSolutionPanel';
 
 interface ThreatIntelLabProps {
   config: ThreatIntelLabConfig;
@@ -15,10 +16,21 @@ export const ThreatIntelLab: React.FC<ThreatIntelLabProps> = ({ config, alreadyP
   const [notFoundMsg, setNotFoundMsg] = useState('');
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [showHints, setShowHints] = useState<Record<string, boolean>>({});
+  const [failedAttempts, setFailedAttempts] = useState(0);
   const [feedback, setFeedback] = useState<{ kind: 'error' | 'success'; message: string } | null>(
     alreadyPassed
       ? { kind: 'success', message: 'Pivot Threat Intelligence et cartographie C2 déjà validés.' }
       : null
+  );
+
+  const solutionSteps = useMemo<LabSolutionStep[]>(
+    () =>
+      config.questions.map((q) => ({
+        label: q.label,
+        value: q.acceptedAnswers[0] || '',
+        note: q.hint
+      })),
+    [config]
   );
 
   const inspectArtifact = (indicator: string) => {
@@ -46,6 +58,7 @@ export const ThreatIntelLab: React.FC<ThreatIntelLabProps> = ({ config, alreadyP
     });
 
     if (wrong.length > 0) {
+      setFailedAttempts((n) => n + 1);
       setFeedback({
         kind: 'error',
         message: `Indicateur inexact pour "${wrong[0].label}". Pivotez sur l’IP C2 puis sur les domaines Passive DNS.`
@@ -234,6 +247,8 @@ export const ThreatIntelLab: React.FC<ThreatIntelLabProps> = ({ config, alreadyP
             <span>{feedback.message}</span>
           </div>
         )}
+
+        <LabSolutionPanel failedAttempts={failedAttempts} steps={solutionSteps} />
 
         <button
           type="submit"

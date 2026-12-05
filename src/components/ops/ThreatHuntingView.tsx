@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { Search, Crosshair, Bookmark, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { THREAT_HUNT_SCENARIOS } from '../../data/advancedSocData';
+import { LabSolutionPanel, LabSolutionStep } from '../labs/LabSolutionPanel';
 
 interface ThreatHuntingViewProps {
   passedIds: string[];
@@ -20,7 +21,37 @@ export const ThreatHuntingView: React.FC<ThreatHuntingViewProps> = ({
   const [flaggedLogIds, setFlaggedLogIds] = useState<string[]>([]);
   const [hostAnswer, setHostAnswer] = useState('');
   const [indicatorAnswer, setIndicatorAnswer] = useState('');
+  const [failedAttempts, setFailedAttempts] = useState(0);
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const solutionSteps = useMemo<LabSolutionStep[]>(() => {
+    const correctHyp = scenario.hypotheses.find((h) => h.isCorrect);
+    const maliciousLogs = scenario.logs.filter((l) => l.isMalicious);
+    const steps: LabSolutionStep[] = [];
+    if (correctHyp) {
+      steps.push({
+        label: 'Hypothèse MITRE ATT&CK à retenir',
+        value: `${correctHyp.mitreId} — ${correctHyp.title}`,
+        note: correctHyp.description
+      });
+    }
+    if (maliciousLogs.length > 0) {
+      steps.push({
+        label: 'Événement(s) malveillant(s) à marquer comme preuve',
+        value: maliciousLogs.slice(0, 3).map((l) => `• [${l.timestamp}] ${l.source} (${l.host}) — ${l.summary}`).join('\n')
+      });
+    }
+    steps.push({
+      label: 'Hôte ou rôle cloud compromis',
+      value: scenario.expectedHost
+    });
+    steps.push({
+      label: 'Indicateur malveillant principal (un des IOC acceptés)',
+      value: scenario.expectedIndicators[0] || '',
+      note: scenario.mentorDebrief
+    });
+    return steps;
+  }, [scenario]);
 
   const selectScenario = (idx: number) => {
     setSelectedIdx(idx);
@@ -30,6 +61,7 @@ export const ThreatHuntingView: React.FC<ThreatHuntingViewProps> = ({
     setFlaggedLogIds([]);
     setHostAnswer('');
     setIndicatorAnswer('');
+    setFailedAttempts(0);
     setFeedback(null);
   };
 
@@ -77,6 +109,7 @@ export const ThreatHuntingView: React.FC<ThreatHuntingViewProps> = ({
       });
       onPassHunt(scenario.id);
     } else {
+      setFailedAttempts((n) => n + 1);
       const issues: string[] = [];
       if (!hypOk) issues.push('sélectionnez la bonne hypothèse MITRE ATT&CK');
       if (!maliciousFlagged) issues.push('marquez au moins un événement suspect comme preuve dans le journal');
@@ -285,6 +318,8 @@ export const ThreatHuntingView: React.FC<ThreatHuntingViewProps> = ({
             <span>{feedback.text}</span>
           </div>
         )}
+
+        <LabSolutionPanel key={scenario.id} failedAttempts={failedAttempts} steps={solutionSteps} />
       </div>
     </div>
   );

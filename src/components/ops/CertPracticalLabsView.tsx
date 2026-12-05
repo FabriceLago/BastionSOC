@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { Terminal, Radar, ClipboardCheck, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { OSCP_PRIVESC_LAB, CEH_NMAP_LAB, ISO_AUDIT_LAB } from '../../data/advancedSocData';
+import { LabSolutionPanel, LabSolutionStep } from '../labs/LabSolutionPanel';
 
 interface CertPracticalLabsViewProps {
   passedIds: string[];
@@ -25,18 +26,67 @@ export const CertPracticalLabsView: React.FC<CertPracticalLabsViewProps> = ({
   ]);
   const [oscpFlagInput, setOscpFlagInput] = useState('');
   const [oscpRemChoice, setOscpRemChoice] = useState<number | null>(null);
+  const [oscpFailed, setOscpFailed] = useState(0);
   const [oscpMsg, setOscpMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   // --- CEH Nmap State ---
   const [nmapRisks, setNmapRisks] = useState<Record<string, 'CRITIQUE' | 'MOYEN' | 'FAIBLE'>>({});
   const [cehAnswers, setCehAnswers] = useState<Record<string, number>>({});
+  const [cehFailed, setCehFailed] = useState(0);
   const [cehMsg, setCehMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   // --- ISO 27001 State ---
   const [isoVerdicts, setIsoVerdicts] = useState<
     Record<string, 'NC Majeure' | 'NC Mineure' | 'Observation' | 'Conforme'>
   >({});
+  const [isoFailed, setIsoFailed] = useState(0);
   const [isoMsg, setIsoMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const oscpSolution = useMemo<LabSolutionStep[]>(
+    () => [
+      {
+        label: '1. Énumérer les droits sudo puis exploiter GTFOBins (find)',
+        value: 'sudo -l\nsudo /usr/bin/find . -exec /bin/sh \\;',
+        note: 'www-data dispose de (root) NOPASSWD sur /usr/bin/find, permettant un shell root immédiat.'
+      },
+      {
+        label: '2. Flag /root/proof.txt',
+        value: OSCP_PRIVESC_LAB.expectedFlag
+      },
+      {
+        label: '3. Remédiation Blue Team attendue',
+        value: OSCP_PRIVESC_LAB.remediationQuestion.options[OSCP_PRIVESC_LAB.remediationQuestion.correctIndex],
+        note: OSCP_PRIVESC_LAB.remediationQuestion.explanation
+      }
+    ],
+    []
+  );
+
+  const cehSolution = useMemo<LabSolutionStep[]>(
+    () => [
+      ...CEH_NMAP_LAB.findings.map((f) => ({
+        label: `Criticité — ${f.portLabel}`,
+        value: f.correctRisk,
+        note: f.rationale
+      })),
+      ...CEH_NMAP_LAB.questions.map((q) => ({
+        label: q.prompt,
+        value: q.options[q.correctIndex],
+        note: q.explanation
+      }))
+    ],
+    []
+  );
+
+  const isoSolution = useMemo<LabSolutionStep[]>(
+    () =>
+      ISO_AUDIT_LAB.auditItems.map((item, idx) => ({
+        label: `0${idx + 1}. ${item.title} (${item.referenceControl})`,
+        value: item.expectedVerdict,
+        note: item.explanation
+      })),
+    []
+  );
 
   const runOscpCommand = (rawCmd: string) => {
     const trimmed = rawCmd.trim();
@@ -72,6 +122,7 @@ export const CertPracticalLabsView: React.FC<CertPracticalLabsViewProps> = ({
       });
       onPassCertLab(OSCP_PRIVESC_LAB.id);
     } else {
+      setOscpFailed((n) => n + 1);
       setOscpMsg({
         ok: false,
         text: !flagOk
@@ -91,6 +142,7 @@ export const CertPracticalLabsView: React.FC<CertPracticalLabsViewProps> = ({
       });
       onPassCertLab(CEH_NMAP_LAB.id);
     } else {
+      setCehFailed((n) => n + 1);
       setCehMsg({
         ok: false,
         text: !allRisksOk
@@ -107,10 +159,11 @@ export const CertPracticalLabsView: React.FC<CertPracticalLabsViewProps> = ({
     if (correctCount === ISO_AUDIT_LAB.auditItems.length) {
       setIsoMsg({
         ok: true,
-        text: 'Mini-labo ISO 27001:2022 validé : vos 4 qualifications d’audit (NC Majeure, NC Mineure, Conforme) sont irréprochables.'
+        text: `Mini-labo ISO 27001:2022 validé : vos ${ISO_AUDIT_LAB.auditItems.length} qualifications d’audit (NC Majeure, NC Mineure, Conforme) sont irréprochables.`
       });
       onPassCertLab(ISO_AUDIT_LAB.id);
     } else {
+      setIsoFailed((n) => n + 1);
       setIsoMsg({
         ok: false,
         text: `${correctCount}/${ISO_AUDIT_LAB.auditItems.length} qualifications exactes. Rappel ISO 19011 : une défaillance systémique ou l’absence d’une clause centrale (9.2/9.3 ou SoA erronée) est une NC Majeure ; un écart isolé est une NC Mineure.`
@@ -293,6 +346,8 @@ export const CertPracticalLabsView: React.FC<CertPracticalLabsViewProps> = ({
               <span>{oscpMsg.text}</span>
             </div>
           )}
+
+          <LabSolutionPanel failedAttempts={oscpFailed} steps={oscpSolution} />
         </div>
       )}
 
@@ -400,6 +455,8 @@ export const CertPracticalLabsView: React.FC<CertPracticalLabsViewProps> = ({
               <span>{cehMsg.text}</span>
             </div>
           )}
+
+          <LabSolutionPanel failedAttempts={cehFailed} steps={cehSolution} />
         </div>
       )}
 
@@ -473,6 +530,8 @@ export const CertPracticalLabsView: React.FC<CertPracticalLabsViewProps> = ({
               <span>{isoMsg.text}</span>
             </div>
           )}
+
+          <LabSolutionPanel failedAttempts={isoFailed} steps={isoSolution} />
         </div>
       )}
     </div>

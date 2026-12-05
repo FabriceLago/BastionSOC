@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Flame, Clock, RotateCcw, CheckCircle2, AlertTriangle, Server } from 'lucide-react';
 import { IncidentResponseLabConfig, IrActionStep } from '../../types/soc';
+import { LabSolutionPanel, LabSolutionStep } from './LabSolutionPanel';
 
 interface IncidentResponseLabProps {
   config: IncidentResponseLabConfig;
@@ -25,11 +26,31 @@ export const IncidentResponseLab: React.FC<IncidentResponseLabProps> = ({
   const [finalChoice, setFinalChoice] = useState<number | null>(
     alreadyPassed ? config.finalQuestion.correctIndex : null
   );
+  const [failedAttempts, setFailedAttempts] = useState(0);
   const [feedback, setFeedback] = useState<{ kind: 'error' | 'success'; message: string } | null>(
     alreadyPassed
       ? { kind: 'success', message: 'Gestion de crise Ransomware L2 validée.' }
       : null
   );
+
+  const solutionSteps = useMemo<LabSolutionStep[]>(() => {
+    const orderedPlaybook = config.steps
+      .filter((s) => !s.isTrap && typeof s.expectedOrder === 'number')
+      .sort((a, b) => (a.expectedOrder ?? 99) - (b.expectedOrder ?? 99));
+
+    const steps: LabSolutionStep[] = orderedPlaybook.map((s) => ({
+      label: `Étape PICERL #${s.expectedOrder}`,
+      value: s.label,
+      note: s.successFeedback || s.description
+    }));
+
+    steps.push({
+      label: 'Réponse attendue — Validation de clôture (Retex)',
+      value: config.finalQuestion.options[config.finalQuestion.correctIndex] || '',
+      note: config.finalQuestion.explanation
+    });
+    return steps;
+  }, [config]);
 
   const allStepsDone = completedOrders.length === 5;
 
@@ -51,6 +72,7 @@ export const IncidentResponseLab: React.FC<IncidentResponseLabProps> = ({
     if (allStepsDone) return;
 
     if (step.isTrap) {
+      setFailedAttempts((n) => n + 1);
       setLogEntries((prev) => [
         { kind: 'err', text: `[ALERTE MAÎTRE DE STAGE] ${step.trapFeedback}` },
         ...prev
@@ -60,6 +82,7 @@ export const IncidentResponseLab: React.FC<IncidentResponseLabProps> = ({
 
     const nextExpected = completedOrders.length + 1;
     if (step.expectedOrder !== nextExpected) {
+      setFailedAttempts((n) => n + 1);
       setLogEntries((prev) => [
         {
           kind: 'err',
@@ -88,6 +111,7 @@ export const IncidentResponseLab: React.FC<IncidentResponseLabProps> = ({
   const handleFinalSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!allStepsDone) {
+      setFailedAttempts((n) => n + 1);
       setFeedback({
         kind: 'error',
         message: 'Terminez d’abord les 5 étapes opérationnelles PICERL dans le bon ordre.'
@@ -95,6 +119,7 @@ export const IncidentResponseLab: React.FC<IncidentResponseLabProps> = ({
       return;
     }
     if (finalChoice !== config.finalQuestion.correctIndex) {
+      setFailedAttempts((n) => n + 1);
       setFeedback({
         kind: 'error',
         message: `Réponse inexacte. ${config.finalQuestion.explanation}`
@@ -285,6 +310,8 @@ export const IncidentResponseLab: React.FC<IncidentResponseLabProps> = ({
               <span>{feedback.message}</span>
             </div>
           )}
+
+          <LabSolutionPanel failedAttempts={failedAttempts} steps={solutionSteps} />
 
           <button
             type="submit"

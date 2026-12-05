@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { Cpu, ShieldOff, ShieldCheck, Code2, CheckCircle2, AlertTriangle, HelpCircle, Network } from 'lucide-react';
 import { EdrLabConfig, EdrProcessNode } from '../../types/soc';
+import { LabSolutionPanel, LabSolutionStep } from './LabSolutionPanel';
 
 interface EdrLabProps {
   config: EdrLabConfig;
@@ -16,11 +17,31 @@ export const EdrLab: React.FC<EdrLabProps> = ({ config, alreadyPassed, onPass })
   const [hostIsolated, setHostIsolated] = useState(alreadyPassed);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [showHints, setShowHints] = useState<Record<string, boolean>>({});
+  const [failedAttempts, setFailedAttempts] = useState(0);
   const [feedback, setFeedback] = useState<{ kind: 'error' | 'success'; message: string } | null>(
     alreadyPassed
       ? { kind: 'success', message: 'Analyse EDR, décodage PowerShell et isolation hôte déjà validés.' }
       : null
   );
+
+  const solutionSteps = useMemo<LabSolutionStep[]>(() => {
+    const steps: LabSolutionStep[] = [];
+    if (config.requireHostIsolation) {
+      steps.push({
+        label: `Action de confinement obligatoire sur ${config.hostname}`,
+        value: 'Cliquer sur « Isoler l’hôte (EDR) » en haut de la console',
+        note: 'Coupe immédiatement les communications C2 tout en préservant l’accès forensique.'
+      });
+    }
+    config.questions.forEach((q) => {
+      steps.push({
+        label: q.label,
+        value: q.acceptedAnswers[0] || '',
+        note: q.hint
+      });
+    });
+    return steps;
+  }, [config]);
 
   const selectedProc: EdrProcessNode =
     config.processes.find((p) => p.pid === selectedPid) || config.processes[0];
@@ -50,6 +71,7 @@ export const EdrLab: React.FC<EdrLabProps> = ({ config, alreadyPassed, onPass })
     e.preventDefault();
 
     if (config.requireHostIsolation && !hostIsolated) {
+      setFailedAttempts((n) => n + 1);
       setFeedback({
         kind: 'error',
         message:
@@ -64,6 +86,7 @@ export const EdrLab: React.FC<EdrLabProps> = ({ config, alreadyPassed, onPass })
     });
 
     if (wrongQuestions.length > 0) {
+      setFailedAttempts((n) => n + 1);
       setFeedback({
         kind: 'error',
         message: `IOC erroné sur "${wrongQuestions[0].label}". Décodez le script Base64 dans l’atelier et inspectez WINWORD.EXE.`
@@ -303,6 +326,8 @@ export const EdrLab: React.FC<EdrLabProps> = ({ config, alreadyPassed, onPass })
             <span>{feedback.message}</span>
           </div>
         )}
+
+        <LabSolutionPanel failedAttempts={failedAttempts} steps={solutionSteps} />
 
         <button
           type="submit"
